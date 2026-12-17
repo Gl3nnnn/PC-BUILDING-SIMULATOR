@@ -3,6 +3,7 @@ import { store } from '../core/store.js';
 import {
   beginJob, getActive, getCompleted, getHallOfFame, getLevelInfo, getProfile,
   getReputation, abandonJob, orderParts, isDailyDone, getDailyAttempt,
+  buyHint, nextHintPrice, hintsUsed,
 } from '../core/career.js';
 import { dailyChallenge, getJob, JOBS } from '../data/jobs.js';
 import { money } from '../core/currency.js';
@@ -126,6 +127,7 @@ function renderPage(root, redraw) {
               <span>${icon('money', 13)} Budget ${money(active.build?.budget || activeJob?.budget || daily.budget)}</span>
               <span>${icon('grid', 13)} ${orderedCount} parts ordered</span>
               <span>${icon('alert', 13)} ${active.mistakes} mistakes</span>
+              ${hintsUsed() ? `<span>${icon('info', 13)} ${hintsUsed()} hints bought</span>` : ''}
             </div>
           </div>
           <div class="career-active-actions">
@@ -134,6 +136,7 @@ function renderPage(root, redraw) {
                  <button class="btn btn--ghost" type="button" data-action="order-parts">${icon('check', 15)}<span>${escapeHtml(t('orderParts'))}</span></button>`
               : `<button class="btn btn--primary" type="button" data-action="continue-job">${icon('bolt', 15)}<span>Open the bench</span></button>
                  <a class="btn btn--ghost" href="#/builder">${icon('edit', 15)}<span>Change parts</span></a>`}
+            <button class="btn btn--ghost btn--sm" type="button" data-action="buy-hint">${icon('info', 14)}<span>Hint - ${money(nextHintPrice())}</span></button>
             <button class="btn btn--danger btn--sm" type="button" data-action="abandon-job">${icon('trash', 14)}<span>Give up</span></button>
           </div>
         </section>
@@ -239,6 +242,19 @@ function wire(root, redraw) {
         toast(`${money(done.payout)} collected.`, 'success');
         redraw();
       });
+    },
+    'buy-hint'() {
+      const result = buyHint();
+      if (!result.ok) {
+        toast(result.reason, 'warn');
+        return;
+      }
+      sfx.pick();
+      const active = getActive();
+      const job = active ? getJob(active.jobId) : null;
+      const tip = job?.tips?.[Math.min(result.used - 1, (job.tips.length || 1) - 1)];
+      toast(tip || 'Hint bought.', 'info');
+      redraw();
     },
     'abandon-job'() {
       abandonJob();

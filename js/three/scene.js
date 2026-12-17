@@ -6,6 +6,7 @@ import { createRigControls } from './rig/camera.js';
 import { buildGLB } from './rig/export-glb.js';
 import { createFanKit } from './rig/fan.js';
 import { getSettings } from '../core/settings.js';
+import { GLASS_TINTS } from './rig/parts/case.js';
 import {
   buildCaseModel,
   buildMotherboardModel,
@@ -102,6 +103,10 @@ export function createPCScene(container, options = {}) {
   // multi-sample buffer, which is what a low-end laptop or an old phone can
   // actually keep up with. The setting lives in Preferences.
   const simple = (options.quality || getSettings().quality) === 'simple';
+  // Respect the operating system's "reduce motion" setting: a player who asked
+  // for no movement should not be spun at, so the auto-rotate starts off.
+  const prefersReducedMotion = typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const pixelBudget = simple ? 1 : 2;
   const renderer = new THREE.WebGLRenderer({
     antialias: !simple,
@@ -159,6 +164,14 @@ export function createPCScene(container, options = {}) {
   let lastFrameAt = 0;
   // Removable case panels, keyed 'left' | 'right' | 'top'.
   const panelNodes = {};
+  // Glass materials are registered by the case model so a tint change in
+  // Settings can repaint them without rebuilding the whole rig.
+  const glassMaterials = [];
+  let glassTint = options.glassTint || getSettings().glass || 'smoked';
+  // Rebuild queue: the newest build waiting for the next frame, and the frame
+  // handle that will apply it. See updateBuild.
+  let pendingBuild = null;
+  let rebuildFrame = 0;
   let hoverPick = null;
 
   const view = {
@@ -852,7 +865,7 @@ export function createPCScene(container, options = {}) {
     coolerFinish, CPU_Y, CPU_Z, createPcbTexture, createPerforationTexture,
     createStreakTexture, DIMM_PITCH, DIMM_Z0, explodeParts, getItems, glow, GPU_REAR_Z, GPU_Y,
     gpuSeries, mat, measureGroup, memoryStyle, panelNodes, partsGroup, PLATFORM_Y,
-    platformRing, registerExplode, rgbMaterial, rootGroup, SIZE_SCALE, state, tex, THREE
+    platformRing, glassMaterials, glassTint, registerExplode, rgbMaterial, rootGroup, SIZE_SCALE, state, tex, THREE
   };
   const buildCase = (...args) => buildCaseModel(kit, ...args);
   const buildMotherboard = (...args) => buildMotherboardModel(kit, ...args);
@@ -1106,14 +1119,70 @@ export function createPCScene(container, options = {}) {
 
   return {
     updateBuild(build) {
-      applyBuild(build || { items: {} });
+      // A fast drag or a held key can fire this several times within one frame.
+      // Each call used to rebuild the whole rig - every mesh, every canvas
+      // texture - so a burst cost seconds of stall. Coalesce: keep the newest
+      // build and do one rebuild on the next frame.
+      pendingBuild = build || { items: {} };
+      if (rebuildFrame) return;
+      rebuildFrame = requestAnimationFrame(() => {
+        rebuildFrame = 0;
+        const next = pendingBuild;
+        pendingBuild = null;
+        if (next) applyBuild(next);
+      });
     },
     setAutoRotate(enabled) {
-      state.autoRotate = Boolean(enabled);
+      state.autoRotate = Boolean(enabled) && !prefersReducedMotion;
       state.lastInteraction = 0;
     },
     setRGB(enabled) {
       state.rgb = Boolean(enabled);
+    },
+    // Glass: repaint the panels in place instead of rebuilding the rig.
+    setGlass(kind) {
+      glassTint = GLASS_TINTS[kind] ? kind : 'smoked';
+      const tint = GLASS_TINTS[glassTint];
+      glassMaterials.forEach((material, index) => {
+        // The first registered material is the smoked side panel, the second
+        // is the clear front glass.
+        if (index === 0) {
+          material.color.setHex(tint.color);
+          material.opacity = tint.opacity;
+        } else {
+          material.color.setHex(tint.clearColor);
+          material.opacity = tint.clearOpacity;
+        }
+      });
+      startLoop();
+      return glassTint;
+    },
+    getGlass() {
+      return glassTint;
+    },
+    // Photo mode: hide the platform, rings, grid and measure markers, and lift
+    // the background to a flat studio grey so a capture looks like a product
+    // shot instead of a screenshot of a dark room.
+    setPhoto(on) {
+      const enabled = Boolean(on);
+      platform.visible = !enabled;
+      measureGroup.visible = enabled ? false : state.measure;
+      if (scene.background) scene.background = null;
+      scene.background = enabled ? new THREE.Color(0x101418) : null;
+      startLoop();
+      return enabled;
+    },
+    // What the renderer is actually doing, for the stats badge.
+    getStats() {
+      const info = renderer.info;
+      return {
+        fps: Math.round(fpsValue || 0),
+        calls: info.render.calls,
+        triangles: info.render.triangles,
+        geometries: info.memory.geometries,
+        textures: info.memory.textures,
+        tier: simple ? 'simple' : 'standard',
+      };
     },
     setExploded(enabled) {
       state.exploded = Boolean(enabled);
@@ -1142,6 +1211,45 @@ export function createPCScene(container, options = {}) {
     setView: setViewAngle,
     zoom(factor) {
       zoomBy(Number(factor) || 1);
+    },
+    // Keyboard orbit: a fixed step in radians, with the auto-spin stopping so
+    // the rig does not drift away from where the keys left it.
+    nudge(dTheta = 0, dPhi = 0) {
+      state.autoRotate = false;
+      view.userZoom = view.userZoom || false;
+      view.targetTheta -= Number(dTheta) || 0;
+      view.targetPhi = Math.min(2.2, Math.max(0.35, view.targetPhi - (Number(dPhi) || 0)));
+      startLoop();
+      return { theta: view.targetTheta, phi: view.targetPhi };
+    },
+    // Pick a part and move the camera to it. Used when the side panel selects
+    // a part, so the view follows whatever the player is reading about instead
+    // of leaving them to hunt for it by dragging.
+    focusOn(partId) {
+      const entry = partsGroup.children.find((item) => item.userData && item.userData.partId === partId);
+      if (!entry) return false;
+      state.autoRotate = false;
+      if (typeof options.onAutoRotate === 'function') options.onAutoRotate(false);
+      // Aim so the part faces the glass: the glass sits toward +x, so a part in
+      // the middle of the case is best seen from theta near 1.42 radians.
+      view.targetTheta = 1.42;
+      view.targetPhi = 1.24;
+      view.targetRadius = Math.max(1.9, Math.min(2.6, view.targetRadius * 0.72));
+      view.userZoom = true;
+      startLoop();
+      return true;
+    },
+    // Enter on the 3D panel picks whatever sits in the middle of the canvas, so
+    // a keyboard user can inspect a part without hunting for it with a mouse.
+    pickCenter() {
+      const rect = container.getBoundingClientRect();
+      const pick = pickAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      if (pick && (pick.partId || pick.portId)) {
+        if (pick.portId && typeof options.onPortPick === 'function') options.onPortPick(pick.portId);
+        else if (pick.partId && typeof options.onPick === 'function') options.onPick(pick.partId);
+        return pick;
+      }
+      return null;
     },
     // Workshop API: panels are taken off in place, never rebuilt.
     setPanel(side, attached) {
@@ -1176,6 +1284,12 @@ export function createPCScene(container, options = {}) {
     dispose() {
       state.disposed = true;
       renderer.setAnimationLoop(null);
+      // Drop any queued rebuild so a frame cannot fire after the rig is gone.
+      if (rebuildFrame) {
+        cancelAnimationFrame(rebuildFrame);
+        rebuildFrame = 0;
+        pendingBuild = null;
+      }
       document.removeEventListener('visibilitychange', onVisibilityChange);
       observer?.disconnect();
       observer = null;

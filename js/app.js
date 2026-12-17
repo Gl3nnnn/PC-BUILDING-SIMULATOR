@@ -34,6 +34,9 @@ import { render as renderLearn } from './pages/learn.js';
 import { getActiveModeId, setActiveMode } from './core/mode.js';
 import { hydrateModeSwitch } from './ui/modebar.js';
 import { initialiseLanguage, onSettings } from './core/settings.js';
+import { applyShell, applyPageCopy, pageTitle, tp } from './core/i18n.js';
+import { reportError } from './core/report.js';
+import { setStorageFailureHandler } from './core/local-store.js';
 import { onCurrencyChange } from './core/currency.js';
 import { sfx, unlockAudio } from './core/audio.js';
 import { record } from './core/achievements.js';
@@ -81,7 +84,8 @@ function updateHeader() {
   const countEl = document.querySelector('#header-build-count');
   const totalEl = document.querySelector('#header-build-total');
   const pill = document.querySelector('#header-build-pill');
-  if (countEl) countEl.textContent = `${count} part${count === 1 ? '' : 's'}`;
+  const partWord = tp('pillParts', 'parts');
+  if (countEl) countEl.textContent = `${count} ${partWord}`;
   if (totalEl) totalEl.textContent = peso(total);
   if (pill) pill.classList.toggle('is-empty', count === 0);
   const savedCount = document.querySelector('#nav-saved-count');
@@ -111,18 +115,24 @@ function setMenu(open) {
 
 function setDocumentTitle(name) {
   const page = PAGES[name];
-  document.title = page ? `${page.title} · PC Build Studio` : 'PC Build Studio';
+  const title = page ? pageTitle(name, page.title) : 'PC Build Studio';
+  document.title = `${title} — PC Build Studio`;
 }
 
-function errorMarkup(error) {
+function errorMarkup(error, routeName = '') {
+  const message = error?.message || 'This page could not be rendered.';
+  // A page that throws once is often fine on the second try (a price file that
+  // was still loading, a model built before its textures). So the error screen
+  // offers a retry of that same page, not only a reload of the whole app.
   return `
     <div class="route-error">
       <span class="route-error-icon">${icon('alert', 30)}</span>
-      <h1>Something went wrong</h1>
-      <p>${escapeHtml(error?.message || 'This page could not be rendered.')}</p>
+      <h1>${escapeHtml(tp('errorTitle', 'Something went wrong'))}</h1>
+      <p>${escapeHtml(message)}</p>
       <div class="route-error-actions">
-        <a class="btn btn--primary" href="#/home">${icon('home', 15)}<span>Back home</span></a>
-        <button class="btn btn--ghost" type="button" data-action="reload-app">${icon('refresh', 15)}<span>Reload</span></button>
+        ${routeName ? `<button class="btn btn--primary" type="button" data-action="retry-route" data-route="${escapeHtml(routeName)}">${icon('refresh', 15)}<span>${escapeHtml(tp('errorRetry', 'Try again'))}</span></button>` : ''}
+        <a class="btn btn--ghost" href="#/home">${icon('home', 15)}<span>Back home</span></a>
+        <button class="btn btn--ghost" type="button" data-action="reload-app">${icon('refresh', 15)}<span>${escapeHtml(tp('errorReload', 'Reload the app'))}</span></button>
       </div>
     </div>
   `;
@@ -156,12 +166,24 @@ function renderRoute() {
     currentCleanup = typeof cleanup === 'function' ? cleanup : null;
   } catch (error) {
     console.error(error);
-    ROOT.innerHTML = errorMarkup(error);
+    reportError('route', error, `The ${page.title} page could not be opened.`, { silent: true });
+    ROOT.innerHTML = errorMarkup(error, routeName);
   }
+
+  // A save that never happened used to be invisible. The storage layer calls
+  // this hook once per problem per session, so the player learns that the
+  // browser refused to keep their build while the console keeps the details.
+  setStorageFailureHandler(({ key, error }) => {
+    reportError('storage', error, `Your browser would not save ${key}. Turn off private mode or free some space, then save again.`);
+  });
 
   updateHeader();
   updateNav(routeName);
   hydrateModeSwitch(HEADER);
+  applyShell(document);
+  // Shell first, then the page's own copy: the page walk skips anything the
+  // shell already translated, so order here is what prevents double work.
+  applyPageCopy(document);
   setDocumentTitle(routeName);
   window.scrollTo(0, 0);
 }
@@ -460,6 +482,17 @@ const actionHandlers = {
   'reload-app'() {
     location.reload();
   },
+  'retry-route'(button) {
+    // Re-run the same page without touching the URL, so a transient failure
+    // (a slow price file, a model that was not ready) clears itself.
+    const route = button?.dataset?.route || parseHash().name;
+    if (route && PAGES[route]) {
+      history.replaceState(null, '', `#/${route}`);
+      renderRoute();
+    } else {
+      location.reload();
+    }
+  },
   'open-command'() {
     openCommandPalette();
   },
@@ -736,8 +769,18 @@ document.addEventListener('click', (event) => {
 onCurrencyChange(() => {
   updateHeader();
 });
+
+// A language change rewrites the copy that is already on screen, so the last
+// rendered route has to be built again from its English source. Re-rendering
+// the same route is cheap (no navigation, no scroll reset beyond the top).
+let lastLang = initialiseLanguage();
 onSettings(() => {
   updateHeader();
+  const lang = initialiseLanguage();
+  if (lang !== lastLang) {
+    lastLang = lang;
+    renderRoute();
+  }
 });
 
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

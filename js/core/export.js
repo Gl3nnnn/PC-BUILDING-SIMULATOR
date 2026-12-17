@@ -5,10 +5,19 @@ import { downloadFile, escapeHtml, formatDate, peso, safeFilename } from './form
 import { keySpecs } from '../ui/specs.js';
 import { getPriceState } from './prices.js';
 
+// Browsers and chat apps start truncating very long links, and a cut share URL
+// decodes into the wrong build instead of failing loudly. 1800 characters is
+// comfortably under every common limit and far above a full twelve-part rig.
+const MAX_SHARE_LENGTH = 1800;
+
 export function shareUrl(build) {
   const base = `${location.origin === 'null' ? 'file://' : location.origin}${location.pathname}`;
   const encoded = encodeBuild(build);
-  return `${base}#/share?d=${encoded}`;
+  const url = `${base}#/share?d=${encoded}`;
+  if (url.length > MAX_SHARE_LENGTH) {
+    throw new Error('This build has too many parts to fit in one link. Save it instead, or drop a few accessories and try again.');
+  }
+  return url;
 }
 
 export async function copyText(text) {

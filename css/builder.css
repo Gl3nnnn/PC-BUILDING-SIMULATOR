@@ -1225,3 +1225,27 @@ body:not([data-route="builder"]):not([data-route="database"]) .compare-dock {
   line-height: 1.45;
   color: #7c89a2;
 }
+
+/* --- free-build score badge --- */
+.viz-score {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+.viz-score span { color: #34d399; font-weight: 800; }
+@media (max-width: 720px) {
+  .viz-score { top: auto; bottom: 74px; right: 12px; font-size: 11px; }
+}

@@ -243,7 +243,7 @@ export function render(root) {
       })}
 
       <div class="ws-stage">
-        <section class="ws-viewport" id="ws-viewport" aria-label="3D assembly workbench">
+        <section class="ws-viewport" id="ws-viewport" aria-label="3D assembly workbench" tabindex="0" role="application">
           <div class="ws-canvas" id="ws-canvas"></div>
           <div class="ws-baydrop" id="ws-baydrop" aria-hidden="true">
             <span class="ws-baydrop__ring"></span>

@@ -592,3 +592,20 @@
   font-size: 9px;
   line-height: 1.5;
 }
+
+/* --- render stats readout ------------------------------------------------ */
+.viz-stats {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 4;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(120, 170, 255, 0.22);
+  background: rgba(10, 16, 26, 0.82);
+  color: #cfdcf0;
+  font: 500 11px/1.4 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+.viz-stats[hidden] { display: none; }

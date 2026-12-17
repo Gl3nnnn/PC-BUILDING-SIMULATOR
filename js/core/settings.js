@@ -1,6 +1,8 @@
 import { getCurrency, setCurrency } from './currency.js';
+import { readKey, writeKey } from './local-store.js';
 
 const KEY = 'pcbs.settings.v1';
+const SETTINGS_VERSION = 2;
 const listeners = new Set();
 
 const DEFAULTS = {
@@ -9,14 +11,14 @@ const DEFAULTS = {
   currency: 'PHP',
   name: '',
   quality: 'high',
+  glass: 'smoked',
 };
 
 let state = load();
 
 function load() {
   try {
-    const raw = localStorage.getItem(KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
+    const parsed = readKey(KEY, SETTINGS_VERSION, null);
     if (!parsed || typeof parsed !== 'object') return { ...DEFAULTS };
     return {
       lang: parsed.lang === 'fil' ? 'fil' : 'en',
@@ -24,6 +26,7 @@ function load() {
       currency: typeof parsed.currency === 'string' ? parsed.currency : 'PHP',
       name: typeof parsed.name === 'string' ? parsed.name.slice(0, 24) : '',
       quality: parsed.quality === 'simple' ? 'simple' : 'high',
+      glass: ['clear', 'smoked', 'dark'].includes(parsed.glass) ? parsed.glass : 'smoked',
     };
   } catch {
     return { ...DEFAULTS };
@@ -31,11 +34,7 @@ function load() {
 }
 
 function persist() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* storage may be unavailable - settings simply do not stick */
-  }
+  writeKey(KEY, SETTINGS_VERSION, state);
 }
 
 function emit() {
@@ -66,6 +65,7 @@ export function setSetting(patch = {}) {
     setCurrency(patch.currency, { emit: false });
   }
   if (patch.quality === 'simple' || patch.quality === 'high') state.quality = patch.quality;
+  if (['clear', 'smoked', 'dark'].includes(patch.glass)) state.glass = patch.glass;
   persist();
   emit();
   return getSettings();

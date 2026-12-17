@@ -7,12 +7,21 @@
 // @param {object} kit Shared helpers, layout constants and scene groups.
 import * as THREE from 'three';
 
+// Glass tints the player can choose in Settings. The trade-off is honest:
+// `dark` hides cable clutter and looks like a real tempered panel; `clear`
+// shows every part but lets more studio light through the glass.
+export const GLASS_TINTS = {
+  clear: { color: 0x8899b0, opacity: 0.035, clearColor: 0xb0c8e8, clearOpacity: 0.025, edge: 0x2c3d55 },
+  smoked: { color: 0x2a3a50, opacity: 0.1, clearColor: 0x8ab0e0, clearOpacity: 0.06, edge: 0x243449 },
+  dark: { color: 0x131b26, opacity: 0.2, clearColor: 0x6a8cbc, clearOpacity: 0.12, edge: 0x1a2434 },
+};
+
 export function buildCaseModel(kit, pcCase) {
   const {
     accentOf, addBox, addCylinder, addRoundedBox, addScrew, BOARD_X, brandPlate, brandStyle,
     CASE_D, CASE_H, CASE_W, caseGroup, createPerforationTexture, createStreakTexture,
-    explodeParts, glow, mat, panelNodes, PLATFORM_Y, platformRing, registerExplode,
-    rgbMaterial, rootGroup, SIZE_SCALE, state, tex, THREE
+    explodeParts, glassMaterials, glassTint, glow, mat, panelNodes, PLATFORM_Y, platformRing,
+    registerExplode, rgbMaterial, rootGroup, SIZE_SCALE, state, tex, THREE
   } = kit;
 
     explodeParts.length = 0;
@@ -98,6 +107,14 @@ export function buildCaseModel(kit, pcCase) {
       clearcoatRoughness: 0.04,
       envMapIntensity: 1.6,
     }));
+    // Glass tint from settings: clear, smoked (default) or dark. Applied here
+    // and through setGlass() so a change does not need a rebuild of the rig.
+    const tint = GLASS_TINTS[glassTint] || GLASS_TINTS.smoked;
+    smokedMaterial.color.setHex(tint.color);
+    smokedMaterial.opacity = tint.opacity;
+    glassMaterial.color.setHex(tint.clearColor);
+    glassMaterial.opacity = tint.clearOpacity;
+    glassMaterials.push(smokedMaterial, glassMaterial);
     const leftPanel = addRoundedBox(caseGroup, 0.018, CASE_H, CASE_D, 0.008, -CASE_W / 2, 0, 0, smokedMaterial, 'x');
     leftPanel.castShadow = false;
     leftPanel.receiveShadow = false;

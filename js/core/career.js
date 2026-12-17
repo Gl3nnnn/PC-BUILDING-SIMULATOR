@@ -9,8 +9,10 @@
 import { CATEGORIES } from '../data/hardware.js';
 import { dailyChallenge, getJob } from '../data/jobs.js';
 import { emptyBuild } from './build.js';
+import { readKey, writeKey } from './local-store.js';
 
 const KEY = 'pcbs.career.v1';
+const CAREER_VERSION = 2;
 const START_WALLET = 6000;
 
 const listeners = new Map();
@@ -42,6 +44,12 @@ function freshProfile() {
     starsTotal: 0,
     spent: 0,
     earned: 0,
+    // Counters the career achievements read. Kept as plain numbers so a save
+    // stays small and the rules above stay pure.
+    cleanJobs: 0,
+    fiveStars: 0,
+    thriftyJobs: 0,
+    noHintJobs: 0,
     startedAt: new Date().toISOString(),
   };
 }
@@ -71,6 +79,10 @@ function sanitize(raw) {
     starsTotal: Math.max(0, Math.round(Number(profile.starsTotal) || 0)),
     spent: Math.max(0, Math.round(Number(profile.spent) || 0)),
     earned: Math.max(0, Math.round(Number(profile.earned) || 0)),
+    cleanJobs: Math.max(0, Math.round(Number(profile.cleanJobs) || 0)),
+    fiveStars: Math.max(0, Math.round(Number(profile.fiveStars) || 0)),
+    thriftyJobs: Math.max(0, Math.round(Number(profile.thriftyJobs) || 0)),
+    noHintJobs: Math.max(0, Math.round(Number(profile.noHintJobs) || 0)),
     startedAt: typeof profile.startedAt === 'string' ? profile.startedAt : base.profile.startedAt,
   };
 
@@ -80,6 +92,7 @@ function sanitize(raw) {
       jobId: String(raw.active.jobId),
       startedAt: Number(raw.active.startedAt) || Date.now(),
       mistakes: Math.max(0, Math.round(Number(raw.active.mistakes) || 0)),
+      hints: Math.max(0, Math.round(Number(raw.active.hints) || 0)),
       placed: Array.isArray(raw.active.placed) ? raw.active.placed.filter((id) => typeof id === 'string') : [],
       phase: ['build', 'assemble', 'boot', 'rate'].includes(raw.active.phase) ? raw.active.phase : 'build',
       build: build
@@ -140,20 +153,11 @@ function sanitize(raw) {
 let state = sanitize(readRaw());
 
 function readRaw() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  return readKey(KEY, CAREER_VERSION, null);
 }
 
 function persist() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* localStorage may be blocked - the game then lives for this session only */
-  }
+  writeKey(KEY, CAREER_VERSION, state);
   emit('career', getState());
 }
 
@@ -325,6 +329,19 @@ export function markPlaced(categoryId) {
   persist();
 }
 
+/**
+ * Replace the whole placed list at once.
+ *
+ * Undo cannot use markPlaced: that only ever adds, so walking the bays back
+ * through it would re-install everything the player just took out. This sets the
+ * list to exactly what the undo snapshot held.
+ */
+export function setPlaced(categoryIds = []) {
+  if (!state.active) return;
+  state.active.placed = [...new Set(categoryIds)];
+  persist();
+}
+
 export function resetAssembly() {
   if (!state.active) return;
   state.active.placed = [];
@@ -364,6 +381,19 @@ export function finishJob(result) {
   state.profile.jobsDone += 1;
   state.profile.starsTotal += stars;
 
+  // The four career achievements read these. Each stays a plain number, so a
+  // rule remains a pure function of the profile snapshot.
+  if (Math.max(0, Math.round(Number(result.mistakes) || 0)) === 0) {
+    state.profile.cleanJobs += 1;
+  }
+  if (stars >= 5) state.profile.fiveStars += 1;
+  if (!active.hints) state.profile.noHintJobs += 1;
+  const budget = Number(active.build?.budget) || Number(job?.budget) || 0;
+  const spentOnParts = Number(result.cost) || 0;
+  if (budget > 0 && spentOnParts > 0 && spentOnParts <= budget * 0.85) {
+    state.profile.thriftyJobs += 1;
+  }
+
   const previous = state.completed[active.jobId];
   if (!previous || stars >= previous.stars) {
     state.completed[active.jobId] = { stars, payout, at: new Date().toISOString() };
@@ -397,17 +427,24 @@ export function finishJob(result) {
  * Repair jobs pay a flat amount and mark the case solved.
  * `earned` is the money actually charged; `stars` feeds the reputation.
  */
-export function finishRepair({ id, payout, stars = 5 }) {
+export function finishRepair({ id, payout, stars = 5, seconds = 0, target = 300 }) {
   if (!id) return null;
   const already = state.repaired[id];
   if (already) return { payout: 0, duplicate: true };
   state.repaired[id] = stars;
-  state.profile.wallet += Math.round(payout);
-  state.profile.earned += Math.round(payout);
-  state.profile.xp += 120 * stars;
+
+  const limit = Math.max(30, Number(target) || 300);
+  const overrun = Math.max(0, Number(seconds) - limit);
+  const steps = Math.floor(overrun / limit);
+  const factor = Math.max(0.5, 1 - steps * 0.15);
+  const charged = Math.round(Math.round(Number(payout) || 0) * factor);
+
+  state.profile.wallet += charged;
+  state.profile.earned += charged;
+  state.profile.xp += Math.round(120 * stars * factor);
   persist();
-  emit('repair', { id, payout });
-  return { payout: Math.round(payout), duplicate: false };
+  emit('repair', { id, payout: charged });
+  return { payout: charged, duplicate: false, penalty: 1 - factor, overrun };
 }
 
 export function getRepaired(id) {
@@ -426,6 +463,52 @@ export function spend(amount) {
   state.profile.spent += value;
   persist();
   return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Hints you pay for                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A hint used to be free, which made the job tips decoration. They now cost
+ * money, and the price climbs with every hint in the same job so a player
+ * cannot simply read the whole answer for the first fee.
+ * Base price is a flat 250, and each hint already taken adds 200.
+ */
+export const HINT_BASE = 250;
+export const HINT_STEP = 200;
+
+export function hintPrice(used = 0) {
+  const taken = Math.max(0, Math.round(Number(used) || 0));
+  return HINT_BASE + taken * HINT_STEP;
+}
+
+/** What the next hint costs in the job that is open right now. */
+export function nextHintPrice() {
+  return hintPrice(state.active ? state.active.hints : 0);
+}
+
+/**
+ * Buy one hint. Returns `{ ok, price, wallet }`, or `{ ok: false, reason }`
+ * when there is no job open or the wallet is short - the caller shows the
+ * reason instead of silently doing nothing.
+ */
+export function buyHint() {
+  if (!state.active) return { ok: false, reason: 'Open a job before asking for a hint.' };
+  const price = nextHintPrice();
+  if (price > state.profile.wallet) {
+    return { ok: false, reason: `A hint costs ${price} and your wallet has ${state.profile.wallet}.` };
+  }
+  state.profile.wallet -= price;
+  state.profile.spent += price;
+  state.active.hints = (state.active.hints || 0) + 1;
+  persist();
+  return { ok: true, price, wallet: state.profile.wallet, used: state.active.hints };
+}
+
+/** How many hints were taken in the open job. */
+export function hintsUsed() {
+  return state.active ? state.active.hints || 0 : 0;
 }
 
 export function setTechNameIfEmpty(name) {

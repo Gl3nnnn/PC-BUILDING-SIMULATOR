@@ -6,15 +6,17 @@
  * without losing anyone's progress.
  */
 
+import { readKey, writeKey } from './local-store.js';
+
 const KEY = 'pcbs.learn.v1';
+const LEARN_VERSION = 2;
 const listeners = new Set();
 
 let state = load();
 
 function load() {
   try {
-    const raw = localStorage.getItem(KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
+    const parsed = readKey(KEY, LEARN_VERSION, null);
     if (!parsed || typeof parsed !== 'object' || typeof parsed.lessons !== 'object') {
       return { lessons: {} };
     }
@@ -36,11 +38,7 @@ function load() {
 }
 
 function persist() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* progress simply does not stick */
-  }
+  writeKey(KEY, LEARN_VERSION, state);
 }
 
 function emit() {

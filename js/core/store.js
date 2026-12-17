@@ -34,12 +34,15 @@ export function on(event, handler) {
   return () => listeners.get(event)?.delete(handler);
 }
 
+import { reportError } from './report.js';
+
 function readJSON(key) {
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : null;
-  } catch {
+  } catch (error) {
     storageAvailable = false;
+    reportError('store', error, 'Your saved builds could not be read from this browser, so the builder started empty.');
     return null;
   }
 }
@@ -48,8 +51,9 @@ function writeJSON(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
     storageAvailable = true;
-  } catch {
+  } catch (error) {
     storageAvailable = false;
+    reportError('store', error, 'This browser refused to store your build - it is still on screen, but not saved.');
     emit('storage-error');
   }
 }

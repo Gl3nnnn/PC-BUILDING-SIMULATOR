@@ -231,6 +231,26 @@ function drawWordmark(ctx, text, x, y, size, color, options = {}) {
   return total;
 }
 
+function drawFitted(ctx, text, x, y, size, color, options, maxWidth) {
+  let fontSize = size;
+  const floor = Math.max(7, size * 0.42);
+  let total = measureTracked(ctx, text, fontSize, options);
+  while (total > maxWidth && fontSize > floor) {
+    fontSize -= 1;
+    total = measureTracked(ctx, text, fontSize, options);
+  }
+  return drawWordmark(ctx, text, x, y, fontSize, color, options);
+}
+
+/** Width the tracked wordmark would take at a given size, without drawing it. */
+function measureTracked(ctx, text, size, options = {}) {
+  const { tracking = 0.1, font = 'Segoe UI', weight = 800 } = options;
+  ctx.font = `${weight} ${size}px "${font}", "Arial", sans-serif`;
+  const letters = String(text).split('');
+  const widths = letters.map((letter) => ctx.measureText(letter).width);
+  return widths.reduce((sum, width) => sum + width, 0) + size * tracking * Math.max(0, letters.length - 1);
+}
+
 function paintPattern(ctx, width, height, color, pattern) {
   if (!pattern || pattern === 'none') return;
   ctx.save();
@@ -376,18 +396,21 @@ export function brandPlate(options = {}) {
     // Long thin banner for the side face of a graphics card: the maker wordmark
     // on the left, the model line right-aligned at the far end, so the two never
     // run into each other the way they did on a square plate stretched flat.
-    drawWordmark(ctx, (title || design.mark || '').toUpperCase(), width * 0.045, height * 0.68, 78, '#ffffff', {
+    drawFitted(ctx, (title || design.mark || '').toUpperCase(), width * 0.045, height * 0.68, 78, '#ffffff', {
       weight: design.weight, tracking: design.tracking, align: 'left',
-    });
+    }, width * 0.52);
     if (sub) {
-      drawWordmark(ctx, sub, width * 0.96, height * 0.68, 40, accentCss, {
+      // The model line right-aligned at the far end. Fitted to its half of the
+      // banner, so a long name like a whole GPU title shrinks instead of
+      // running off the end of the plate.
+      drawFitted(ctx, sub, width * 0.96, height * 0.68, 40, accentCss, {
         weight: 700, tracking: 0.12, align: 'right',
-      });
+      }, width * 0.38);
     }
   } else {
-    drawWordmark(ctx, (title || design.mark || '').toUpperCase(), width * 0.07, height * 0.46, 58, '#ffffff', {
+    drawFitted(ctx, (title || design.mark || '').toUpperCase(), width * 0.07, height * 0.46, 58, '#ffffff', {
       weight: design.weight, tracking: design.tracking, align: 'left',
-    });
+    }, width * 0.86);
     if (sub) {
       drawWordmark(ctx, sub, width * 0.07, height * 0.82, 24, accentCss, {
         weight: 700, tracking: 0.1, align: 'left',

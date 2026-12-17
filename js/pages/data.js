@@ -17,6 +17,7 @@ import * as library from '../core/db.js';
 import { sanitizeBuild, buildTotal, selectedCount } from '../core/build.js';
 import { evaluateBuild } from '../core/compat.js';
 import { escapeHtml, formatDate, peso } from '../core/format.js';
+import { diffBuilds } from '../core/diff.js';
 import { getSummary, evaluate, makeContext, record, resetAchievements, GROUPS } from '../core/achievements.js';
 import { getProfile, getLevelInfo, levelTitle, getReputation, jobsDoneCount, getState as getCareerState } from '../core/career.js';
 import { getLearningStats } from '../core/learn.js';
@@ -242,6 +243,14 @@ export function render(root) {
                 <option value="simple" ${settings.quality === 'simple' ? 'selected' : ''}>Simplified - faster, lighter 3D</option>
               </select>
             </label>
+            <label class="pref-field">
+              <span>Glass tint</span>
+              <select id="pref-glass">
+                <option value="smoked" ${settings.glass === 'smoked' ? 'selected' : ''}>Smoked - the usual tempered panel</option>
+                <option value="clear" ${settings.glass === 'clear' ? 'selected' : ''}>Clear - see every part</option>
+                <option value="dark" ${settings.glass === 'dark' ? 'selected' : ''}>Dark - hides clutter</option>
+              </select>
+            </label>
           </div>
           <p class="data-note">Prices are stored in pesos and converted for display, so switching currency never changes a value. Graphics changes apply the next time a 3D view opens.</p>
         </section>
@@ -305,12 +314,20 @@ export function render(root) {
       eyebrow: 'Saved versions',
       size: 'md',
       body: versions.length
-        ? `<div class="hist-list">${versions.map((version) => {
+        ? `<div class="hist-list">${versions.map((version, index) => {
             const parts = Object.values(version.items || {}).reduce((sum, ids) => sum + (Array.isArray(ids) ? ids.length : 0), 0);
+            const previous = versions[index + 1] || null;
+            const diff = previous ? diffBuilds(previous, version) : null;
+            const diffLine = diff && diff.changes.length
+              ? `<p class="hist-diff">${diff.changes.slice(0, 3).map((change) => escapeHtml(change.type === 'swapped'
+                ? `${change.label}: ${change.from} to ${change.to}`
+                : change.type === 'added' ? `Added ${change.to}` : `Removed ${change.from}`)).join(' | ')}${diff.changes.length > 3 ? ` | +${diff.changes.length - 3} more` : ''}</p>`
+              : (previous ? '<p class="hist-diff hist-diff--same">No part changes</p>' : '');
             return `
             <article class="hist-row">
               <div>
                 <strong>${escapeHtml(version.note || 'Saved version')}</strong>
+                ${diffLine}
                 <p>${escapeHtml(formatDate(version.at, true))} · ${parts} part${parts === 1 ? '' : 's'}${version.total ? ` · ${peso(version.total)}` : ''}</p>
               </div>
               <button class="btn btn--ghost btn--sm" type="button" data-db-action="restore" data-id="${entry.id}" data-version="${version.id}">
@@ -501,6 +518,9 @@ export function render(root) {
     } else if (target.id === 'pref-sound') {
       setSetting({ sound: target.checked });
       toast(target.checked ? 'Sound effects on.' : 'Sound effects off.', 'info', { duration: 1600 });
+    } else if (target.id === 'pref-glass') {
+      setSetting({ glass: target.value });
+      toast('Glass tint saved', 'Reopen a 3D view, or use the Glass button there, to see it.', 'info', { duration: 2200 });
     } else if (target.id === 'pref-quality') {
       setSetting({ quality: target.value });
       toast(target.value === 'simple' ? 'Simplified graphics on - reopen a 3D view to apply.' : 'Standard graphics on - reopen a 3D view to apply.', 'info', { duration: 2200 });

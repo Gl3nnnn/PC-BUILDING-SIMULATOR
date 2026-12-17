@@ -11,7 +11,9 @@
     "check:prices": "node scripts/sync-prices.mjs --check",
     "check:pages": "node scripts/check-pages.mjs",
     "prices:sample": "node scripts/generate-prices.mjs",
-    "check": "npm run validate && npm run check:prices && npm run check:pages && npm test"
+    "precache": "node scripts/build-precache.mjs",
+    "precache:check": "node scripts/build-precache.mjs --check",
+    "check": "npm run validate && npm run check:prices && npm run precache:check && npm run check:pages && npm test"
   }
 }
 

@@ -134,6 +134,10 @@ export function encodeBuild(build) {
 
 export function decodeBuild(encoded) {
   if (!encoded) throw new Error('No build data was provided.');
+  // A link is only text: cap it before parsing so a hand-made giant string is
+  // refused in one comparison instead of being decoded first. 4000 characters
+  // is far above the longest legal build (12 parts x 12 categories).
+  if (encoded.length > 4000) throw new Error('This build link is too long to be a real configuration.');
   let payload;
   try {
     payload = JSON.parse(base64UrlDecode(encoded));

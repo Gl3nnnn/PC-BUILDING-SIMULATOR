@@ -6,8 +6,8 @@ import { t } from '../core/settings.js';
 import { sfx } from '../core/audio.js';
 import { icon } from './icons.js';
 import { escapeHtml } from '../core/format.js';
-import { baysFor, bootFaults, evaluateJob, gradeResult, trayFor } from '../core/gameplay.js';
-import { addMistake, finishJob, getActive, getLevelInfo, getProfile, markPlaced, setActivePhase } from '../core/career.js';
+import { baysFor, bootFaults, deliveryGate, evaluateJob, gradeResult, trayFor } from '../core/gameplay.js';
+import { addMistake, finishJob, getActive, getLevelInfo, getProfile, markPlaced, setActivePhase, setPlaced } from '../core/career.js';
 import { closeModal, openModal } from './modal.js';
 import { toast } from './toast.js';
 import { downloadPoster } from '../core/poster.js';
@@ -54,6 +54,15 @@ export function openWorkbench(onDone) {
   const bays = baysFor(build);
   const tray = trayFor(build);
   const placed = new Set(active.placed);
+  // Undo stack: every install pushes the placed set as it was before, so a
+  // wrong part or a bay the player regrets costs nothing but a click. The
+  // mistake count is deliberately not restored - a wrong install is still a
+  // wrong install, it just does not have to be permanent to finish the job.
+  const undoStack = [];
+  const pushUndo = () => {
+    undoStack.push(new Set(placed));
+    if (undoStack.length > 20) undoStack.shift();
+  };
   const ui = {
     phase: active.phase === 'build' ? 'assemble' : active.phase,
     selectedBay: null,
@@ -151,6 +160,7 @@ export function openWorkbench(onDone) {
           </div>
           <p class="wb-hint">${icon('info', 13)} ${escapeHtml(t('assemblyHint'))}</p>
           ${target && target.check ? `<button class="btn btn--primary wb-wide" type="button" data-action="route-cables">${icon('bolt', 15)}<span>Route the cables</span></button>` : ''}
+          <button class="btn btn--ghost wb-wide" type="button" data-action="wb-undo" title="Takes the last part back out - mistakes stay counted">${icon('undo', 15)}<span>Undo last part</span></button>
           <button class="btn btn--ghost wb-wide" type="button" data-action="wb-skip" title="Installs everything automatically at the cost of stars">${icon('sparkles', 15)}<span>Let the shop assistant do it (−1★)</span></button>
         </section>
       </div>
@@ -196,6 +206,14 @@ export function openWorkbench(onDone) {
     `;
   }
 
+  // Delivery gate: the customer either accepts the machine or sends it back.
+  // It is always shown, because a refusal that only appeared on the button
+  // would feel like the game taking the payout away by surprise.
+  function gateMarkup(result) {
+    const gate = deliveryGate({ stars: result.stars });
+    return `<p class="wb-gate ${gate.passed ? 'is-ok' : 'is-bad'}">${icon(gate.passed ? 'check' : 'alert', 13)}<span>${escapeHtml(gate.reason)}</span></p>`;
+  }
+
   function renderRate() {
     const seconds = Math.round((Date.now() - startedAt) / 1000);
     const result = ui.result || gradeResult({
@@ -206,6 +224,7 @@ export function openWorkbench(onDone) {
       isDaily: Boolean(active.daily),
     });
     ui.result = result;
+    const gate = deliveryGate({ stars: result.stars });
     root.innerHTML = `
       ${stepPips('rate')}
       ${headerStrip()}
@@ -213,7 +232,9 @@ export function openWorkbench(onDone) {
         <div class="wb-rate-head">
           <h3>${escapeHtml(t('grade'))}</h3>
           ${starsMarkup(result.stars)}
+          ${result.evaluation.personality ? `<p class="wb-personality">${icon('user', 13)}<span><strong>${escapeHtml(result.evaluation.personality.label)}</strong> - ${escapeHtml(result.evaluation.personality.note)}</span></p>` : ''}
           <p>${escapeHtml(result.summary)}</p>
+          ${gateMarkup(result)}
         </div>
         <div class="wb-checks">
           ${result.evaluation.checks.map((check) => `
@@ -229,7 +250,9 @@ export function openWorkbench(onDone) {
           <div><span>${escapeHtml(t('quality'))}</span><strong>${result.evaluation.score}%</strong></div>
         </div>
         <div class="wb-actions">
-          <button class="btn btn--primary" type="button" data-action="wb-collect">${icon('check', 15)}<span>${escapeHtml(t('collect'))}</span></button>
+          ${gate.passed
+            ? `<button class="btn btn--primary" type="button" data-action="wb-collect">${icon('check', 15)}<span>${escapeHtml(t('collect'))}</span></button>`
+            : `<button class="btn btn--primary" type="button" data-action="wb-fix">${icon('wrench', 15)}<span>Back to the bench</span></button>`}
           <button class="btn btn--ghost" type="button" data-action="wb-poster">${icon('download', 15)}<span>${escapeHtml(t('poster'))}</span></button>
           <a class="btn btn--ghost" href="#/career" data-modal-close>${icon('arrowRight', 15)}<span>Back to workshop</span></a>
         </div>
@@ -266,6 +289,7 @@ export function openWorkbench(onDone) {
       render();
       return;
     }
+    pushUndo();
     placed.add(entry.category);
     markPlaced(entry.category);
     sfx.pick();
@@ -279,6 +303,7 @@ export function openWorkbench(onDone) {
   }
 
   function routeCables() {
+    pushUndo();
     placed.add('cables');
     markPlaced('cables');
     sfx.click();
@@ -290,7 +315,26 @@ export function openWorkbench(onDone) {
     render();
   }
 
+  function undoLast() {
+    const snapshot = undoStack.pop();
+    if (!snapshot) {
+      toast('Nothing to undo yet - install a part first.', 'info', { duration: 2200 });
+      return;
+    }
+    placed.clear();
+    snapshot.forEach((category) => placed.add(category));
+    // Write the restored list back through the replace-style setter: markPlaced
+    // only appends, so it would put back everything the undo just removed.
+    setPlaced([...placed]);
+    ui.phase = 'assemble';
+    setActivePhase('assemble');
+    ui.selectedBay = null;
+    sfx.click();
+    render();
+  }
+
   function skipAssembly() {
+    pushUndo();
     bays.forEach((bay) => placed.add(bay.check ? 'cables' : bay.accepts[0]));
     markPlaced('cables');
     CATEGORIES.forEach((category) => markPlaced(category.id));
@@ -354,6 +398,7 @@ export function openWorkbench(onDone) {
     const action = actionEl.dataset.action;
     if (action === 'route-cables') routeCables();
     else if (action === 'wb-skip') skipAssembly();
+    else if (action === 'wb-undo') undoLast();
     else if (action === 'wb-power') runBoot();
     else if (action === 'wb-rate') {
       ui.phase = 'rate';
@@ -383,6 +428,16 @@ export function openWorkbench(onDone) {
         if (typeof onDone === 'function') onDone(saved);
       }
       closeModal();
+    } else if (action === 'wb-fix') {
+      // The customer refused: send the player back to the bench instead of
+      // paying out, with the failed checks left on screen to work from.
+      ui.result = null;
+      ui.phase = 'assemble';
+      ui.booted = false;
+      setActivePhase('assemble');
+      sfx.click();
+      toast('Delivery refused', 'Fix the red checks on the bench, then press the power button again.', 'warning', { duration: 4200 });
+      render();
     }
   });
 

@@ -7,7 +7,11 @@
  * player who wants to build a PC should not have to finish a quiz first.
  */
 
+import { readKey, writeKey } from './local-store.js';
+import { LESSONS } from '../data/lessons.js';
+
 const KEY = 'pcbs.mode.v1';
+const MODE_VERSION = 2;
 
 export const MODES = [
   {
@@ -33,11 +37,20 @@ export const MODES = [
     title: 'Learn',
     icon: 'bookmark',
     tagline: 'Lessons and assessments',
-    blurb: 'Six guided lessons from part identification to troubleshooting, each ending in a short assessment that has to be answered correctly to count as passed.',
+    blurb: `${numberWord(LESSONS.length)} guided lessons from part identification to airflow, BIOS and undervolting, each ending in a short assessment that has to be answered correctly to count as passed.`,
     route: '#/learn',
     cta: 'Start learning',
   },
 ];
+
+/**
+ * Count in words, up to ten, so the blurb reads like copy rather than a
+ * database row. Derived from the lesson list instead of typed in, because the
+ * old copy still said "six" after the seventh lesson shipped.
+ */
+function numberWord(n) {
+  return ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][n] || String(n);
+}
 
 export const MODES_BY_ID = Object.fromEntries(MODES.map((mode) => [mode.id, mode]));
 
@@ -45,13 +58,8 @@ const listeners = new Set();
 let active = load();
 
 function load() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    const stored = raw ? JSON.parse(raw) : null;
-    if (stored && MODES_BY_ID[stored.active]) return stored.active;
-  } catch {
-    /* a broken or unavailable store just means the default */
-  }
+  const id = readKey(KEY, MODE_VERSION, null);
+  if (MODES_BY_ID[id]) return id;
   return 'career';
 }
 
@@ -76,11 +84,7 @@ export function getActiveMode() {
 export function setActiveMode(id) {
   if (!MODES_BY_ID[id]) return getActiveModeId();
   active = id;
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ active }));
-  } catch {
-    /* preference simply does not stick */
-  }
+  writeKey(KEY, MODE_VERSION, active);
   emit();
   return active;
 }

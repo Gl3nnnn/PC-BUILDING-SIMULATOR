@@ -1,0 +1,193 @@
+/* Comfort floor: one global stylesheet for motion, focus and short screens.
+ *
+ * Loaded last so it wins on source order without touching any of the eighteen
+ * stylesheets that came before it. Three things live here:
+ *
+ *   1. Reduced motion. The operating system setting is a promise: a player who
+ *      asked for calm should not be animated at. Only the handful of files had
+ *   2. a rule, so this one covers everything - transitions, animations, smooth
+ *      scrolling and the rig's own spin (the scene also reads the setting).
+ *   2. Focus. The app has 117 aria attributes and only 7 focus rules, so the
+ *      keyboard worked but you could not always see where you were. One
+ *      :focus-visible ring, coloured from the electric blue accent, for every
+ *      control type.
+ *   3. Short screens. On a laptop with little height the workshop toolbar used
+ *      to wrap over the canvas; here it keeps one row and the canvas keeps its
+ *      space.
+ */
+
+/* --- 1. Reduced motion ------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* Things that only exist to move get hidden rather than frozen mid-way. */
+  .viz-loading-spinner,
+  .wb-power-ring,
+  .toast-progress {
+    animation: none !important;
+    opacity: 0.35;
+  }
+
+  /* Hover lifts are decoration, so they stop scaling. */
+  .card:hover,
+  .product-card:hover,
+  .preset-card:hover,
+  .mode-card:hover,
+  .meta-card:hover {
+    transform: none !important;
+  }
+}
+
+/* --- 2. Focus floor --------------------------------------------------- */
+
+:focus-visible {
+  outline: 2px solid var(--accent, #2f81f7);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Buttons that already carry a border keep their shape; the ring sits outside. */
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.mode-chip:focus-visible,
+.nav-link:focus-visible,
+.wb-part:focus-visible,
+.filter-chip:focus-visible,
+[role='tab']:focus-visible {
+  outline: 2px solid var(--accent, #2f81f7);
+  outline-offset: 3px;
+}
+
+/* Inside a dark panel the default ring can vanish; add an inner shadow as well. */
+.viz-toolbar .icon-btn:focus-visible,
+.ws-toolbar .icon-btn:focus-visible,
+.panel-actions .icon-btn:focus-visible {
+  outline-color: #8fc7ff;
+  box-shadow: 0 0 0 4px rgba(47, 129, 247, 0.28);
+}
+
+/* A list row is focusable as one item, so the ring wraps the whole row. */
+.wb-part:focus-visible,
+.lib-row:focus-visible,
+.job-card:focus-visible,
+.lesson-card:focus-visible {
+  outline-offset: 1px;
+  border-radius: 10px;
+}
+
+/* Never leave the caret ring on a mouse click: browsers handle this via
+   :focus-visible, but touch targets need a visible pressed state instead. */
+@media (hover: none) {
+  .btn:active,
+  .icon-btn:active,
+  .wb-part:active {
+    outline: 2px solid rgba(47, 129, 247, 0.6);
+    outline-offset: 1px;
+  }
+}
+
+/* --- 3. Short screens ------------------------------------------------- */
+
+/* A laptop with a shallow window: keep the 3D stage usable and the toolbar on
+   one row instead of letting it wrap over the canvas. */
+@media (max-height: 760px) and (min-width: 860px) {
+  .viz-toolgroup {
+    padding: 3px;
+    gap: 4px;
+  }
+
+  .viz-toolbtn span.label,
+  .viz-toolgroup .label {
+    display: none;
+  }
+
+  .viz-stage,
+  .ws-stage {
+    min-height: 420px;
+  }
+
+  .hero {
+    padding-top: 28px;
+    padding-bottom: 28px;
+  }
+}
+
+/* Very short: hide the secondary toolbar rows, the stage still fills the pane. */
+@media (max-height: 600px) and (min-width: 860px) {
+  .viz-toolgroup--extra,
+  .ws-toolbar .ws-tool--secondary {
+    display: none;
+  }
+
+  .viz-stage,
+  .ws-stage {
+    min-height: 340px;
+  }
+}
+
+/* --- Keyboard help ----------------------------------------------------- */
+
+/* Show a small hint on the 3D stage the first time it is focused by keyboard,
+   so Tab-to-the-rig is discoverable. */
+.viz-stage:focus-within::after,
+.ws-stage:focus-within::after {
+  content: 'Arrow keys rotate · + and − zoom · Enter inspects';
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 5px 9px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: #cfe4ff;
+  background: rgba(9, 14, 24, 0.82);
+  border: 1px solid rgba(143, 199, 255, 0.3);
+  border-radius: 7px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viz-stage:focus-within::after,
+  .ws-stage:focus-within::after {
+    content: 'Arrow keys rotate · + and − zoom';
+  }
+}
+
+/* --- render stats: draw-call budget alarm --- */
+.viz-stats.is-over-budget {
+  color: #ffd8d8;
+  border-color: rgba(255, 120, 120, 0.55);
+  background: rgba(120, 22, 32, 0.72);
+  font-weight: 700;
+}
+
+/* --- skip link: one copy, always the first tab stop --- */
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 12px;
+  z-index: 90;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: #101a2e;
+  color: #eaf0ff;
+  border: 1px solid rgba(120, 170, 255, 0.45);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-160%);
+  transition: transform 160ms ease;
+}
+.skip-link:focus-visible,
+.skip-link:focus {
+  transform: translateY(0);
+  outline: 2px solid #7fb0ff;
+  outline-offset: 2px;
+}

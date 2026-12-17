@@ -183,6 +183,19 @@ export function evaluateJob(job, build) {
   }
 
   // Unknown check id (job data typo) should never happen - keep it visible rather than silent.
+  //
+  // Customer personality: the same brief scored by a different client. A "quiet
+  // first" client weighs noise heavily and does not care about RGB; an "RGB"
+  // client is the opposite. The weights multiply the base weight, so a check
+  // that does not exist for the job simply never appears.
+  const personality = PERSONALITIES[job.personality] || null;
+  if (personality) {
+    checks.forEach((check) => {
+      const bonus = personality.weights[check.id];
+      if (Number.isFinite(bonus)) check.weight = Math.max(1, check.weight * bonus);
+    });
+  }
+
   const totalWeight = checks.reduce((sum, check) => sum + check.weight, 0);
   const earned = checks.reduce((sum, check) => sum + (check.ok ? check.weight : 0), 0);
   const score = totalWeight ? Math.round((earned / totalWeight) * 100) : 0;
@@ -196,6 +209,7 @@ export function evaluateJob(job, build) {
     pass: failed.length === 0,
     cost,
     warnings: compatible.warnings.length,
+    personality,
   };
 }
 
@@ -208,6 +222,78 @@ export function starsFor(score, failed = []) {
   if (score >= 72) return 3;
   if (score >= 50) return 2;
   return 1;
+}
+
+/**
+ * Customer personalities.
+ *
+ * Each one is a weighting table over the check ids the job rules already
+ * produce, so no new rules are needed: the same build graded for a different
+ * client comes out at a different score, and a player learns to read the brief
+ * rather than the spec sheet.
+ */
+export const PERSONALITIES = {
+  quiet: {
+    id: 'quiet',
+    label: 'Light sleeper',
+    note: 'Will hear the fans at night. Noise counts double, lighting not at all.',
+    weights: { quiet: 2.4, rgb: 0.4 },
+  },
+  rgb: {
+    id: 'rgb',
+    label: 'Show-off',
+    note: 'Wants the machine to look expensive on camera. Lighting counts double.',
+    weights: { rgb: 2.6, quiet: 0.5 },
+  },
+  budget: {
+    id: 'budget',
+    label: 'Tight budget',
+    note: 'Pays from their own pocket. Overspending stings more than a slow part.',
+    weights: { budget: 2.6, headroom: 0.7 },
+  },
+  speed: {
+    id: 'speed',
+    label: 'Frame counter',
+    note: 'Measures everything in FPS. Quiet and neat matters less.',
+    weights: { fps: 2.2, cores: 1.4, quiet: 0.6 },
+  },
+  reliability: {
+    id: 'reliability',
+    label: 'Brownout worrier',
+    note: 'Has lost a PC to a surge before. Power headroom is what they ask about.',
+    weights: { headroom: 2.6, compat: 1.5, storage: 0.8 },
+  },
+  neat: {
+    id: 'neat',
+    label: 'Neat freak',
+    note: 'Cares that every part is present and fits together properly.',
+    weights: { complete: 2.2, compat: 1.8 },
+  },
+};
+
+/** The personality attached to a job, or null when the job has none. */
+export function personalityFor(job) {
+  return PERSONALITIES[job?.personality] || null;
+}
+
+/**
+ * Delivery gate.
+ *
+ * A finished job is not always accepted: a customer below their threshold
+ * refuses the PC and asks for it to be fixed, instead of paying for a machine
+ * they never wanted. The threshold is 3 stars by default, so only a genuinely
+ * adequate build is delivered.
+ */
+export function deliveryGate({ stars = 0, threshold = 3 } = {}) {
+  const passed = stars >= threshold;
+  return {
+    passed,
+    threshold,
+    stars,
+    reason: passed
+      ? 'The customer accepted the build.'
+      : `The customer refused delivery: ${stars} star${stars === 1 ? '' : 's'} is below the ${threshold} they expect. Fix the parts and try again.`,
+  };
 }
 
 /** Final money + XP for a finished job, including penalties. */
@@ -234,6 +320,49 @@ export function gradeResult({ job, build, mistakes = 0, seconds = 0, isDaily = f
     seconds,
     isDaily,
     summary: summarize(adjustedStars, critical, evaluation, mistakes),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Free-build score                                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A score for a rig that was built for fun instead of for a customer.
+ *
+ * Free build has no brief to grade against, so the score is built from what the
+ * parts actually do: value for money, how balanced the machine is, whether it
+ * boots at all, and how quiet it runs. Every input is already computed by
+ * evaluateJob, so this adds no new hardware knowledge.
+ */
+export function scoreFreeBuild(build) {
+  const evaluation = evaluateJob({ need: { gpu: false } }, build);
+  const faults = bootFaults(build);
+  const critical = faults.filter((fault) => fault.severity === 'critical');
+  const total = evaluation.cost || 0;
+  const gpu = selectedCount(build, 'gpu') > 0;
+
+  // Balance: a gaming rig without a GPU, or a card with 8 GB of RAM, is lopsided.
+  const ramGb = ramCapacity(build);
+  const balance = (gpu ? 1 : 0.7) * (ramGb >= 16 ? 1 : 0.6);
+
+  // Value: frames per peso, capped so a very cheap rig cannot win on price alone.
+  const fps = fpsFor(build, '1080p', 'high');
+  const fpsValue = total > 0 ? Math.min(1, (fps / 144) * (45000 / Math.max(total, 1))) : 0;
+
+  // Quiet: fewer decibels score higher, 30 dBA is the floor of the scale.
+  const noise = noiseLevel(build);
+  const quiet = Math.max(0, Math.min(1, (48 - noise) / 18));
+
+  const base = 0.3 + fpsValue * 0.35 + balance * 0.2 + quiet * 0.15;
+  const score = critical.length ? Math.round(base * 100 * 0.2) : Math.round(base * 100);
+
+  return {
+    score: Math.max(0, Math.min(100, score)),
+    grade: score >= 85 ? 'S' : score >= 70 ? 'A' : score >= 55 ? 'B' : score >= 35 ? 'C' : 'D',
+    parts: { fps, fpsValue: Math.round(fpsValue * 100), balance: Math.round(balance * 100), quiet: Math.round(quiet * 100), total },
+    boots: critical.length === 0,
+    reason: critical.length ? `It would not boot: ${critical[0].title.toLowerCase()}.` : 'Built for fun, scored on its parts.',
   };
 }
 

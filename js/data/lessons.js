@@ -301,6 +301,165 @@ export const LESSONS = [
       },
     ],
   },
+  {
+    id: 'airflow',
+    order: 7,
+    title: 'Airflow: pressure and direction',
+    blurb: 'Which way every fan should blow, and why two intake fans beat one exhaust.',
+    minutes: 5,
+    icon: 'wind',
+    partIds: ['fans-arctic-p12-3', 'case-corsair-4000d'],
+    steps: [
+      {
+        title: 'Fans have a front and a back',
+        text: 'Every fan blows air out of the side with the label sticker, through the side with the frame struts. The arrow moulded on the frame points the way the air travels. Fit a fan backwards and it fights the rest of the case.',
+      },
+      {
+        title: 'Push air in at the front',
+        text: 'Front and bottom fans are intakes: they pull cool room air in through the dust filter. Rear and top fans are exhausts: they push warm air out. That gives one steady direction of travel, front to back.',
+      },
+      {
+        title: 'More in than out is cleaner',
+        text: 'Slightly more intake than exhaust keeps the inside at positive pressure, so air leaks out of the gaps and dust stays in the filters instead of creeping in through every seam. That is why filters sit on the intake side.',
+      },
+      {
+        title: 'Where the graphics card fits in',
+        text: 'The card has its own fans and blows hot air sideways, straight into the side glass. A front lower intake feeds it cool air. A small case with no lower intake lets the card suck its own hot air back in.',
+      },
+      {
+        title: 'Sound is airflow, not spin',
+        text: 'Noise comes from air moving through grilles and tight mesh, not from the blades. A big fan turning slowly moves the same air as a small fast one with much less whistle. That is why cases with wide mesh and 140 mm mounts are quieter.',
+      },
+      {
+        title: 'Check your own build',
+        text: 'In the 3D view, look at the front panel: the intake fans face the glass, the rear fan faces the back wall. If a fan shows the frame struts towards the camera at the front, it has been fitted the wrong way round.',
+      },
+    ],
+    quiz: [
+      {
+        q: 'Which fans should be mounted as intakes?',
+        options: ['Rear and top', 'Front and bottom', 'Rear and bottom', 'Only the CPU fan'],
+        answer: 1,
+        why: 'Cool air comes in low and at the front, warm air leaves high and at the back.',
+      },
+      {
+        q: 'Why is slightly more intake than exhaust useful?',
+        options: ['It makes the fans spin faster', 'It keeps dust in the filters', 'It reduces memory use', 'It raises the power supply wattage'],
+        answer: 1,
+        why: 'Positive pressure pushes air out through the gaps, so dust enters through the filters instead of the seams.',
+      },
+      {
+        q: 'A fan is loud. What is the usual cause?',
+        options: ['Too many RGB lights', 'Air rushing through a tight grille', 'A slow-spinning large fan', 'Too much thermal paste'],
+        answer: 1,
+        why: 'Air through mesh and slots whistles. A larger fan turning slower moves the same air more quietly.',
+      },
+    ],
+  },
+  {
+    id: 'undervolt',
+    order: 8,
+    title: 'Undervolting: cool it without slowing it',
+    blurb: 'Lower voltage, same clocks, less heat and less noise. The free performance trick.',
+    minutes: 6,
+    icon: 'battery',
+    partIds: ['cpu-r7-7800x3d', 'cooler-thermalright-pa120'],
+    steps: [
+      {
+        title: 'Every chip has margin',
+        text: 'Chips are made in batches, and the factory voltage has to work for the worst chip in the batch. A good chip can run its rated clocks on noticeably less voltage, and voltage is what turns into heat.',
+      },
+      {
+        title: 'Heat follows voltage, not just power',
+        text: 'Power rises roughly with the square of voltage. Drop the voltage by ten percent and the chip draws about twenty percent less at the same clocks. That is the whole trick: cooler and quieter without losing speed.',
+      },
+      {
+        title: 'Undervolt, do not underclock',
+        text: 'An undervolt lowers the voltage and leaves the clock targets alone. An underclock lowers the speed as well. Start with the voltage: you keep the frames and lose the fan noise.',
+      },
+      {
+        title: 'Find the floor slowly',
+        text: 'Lower the voltage in small steps and test each one under a heavy load. When the PC crashes, restarts or shows artefacts, you went one step too far: go back up and leave a safety margin.',
+      },
+      {
+        title: 'Test for stability, not for boot',
+        text: 'A boot proves almost nothing. Run a long stress test and a real game for at least half an hour. Instability from too low a voltage usually shows up as a random restart, not an error message.',
+      },
+      {
+        title: 'What it changes here',
+        text: 'In this simulator the cooler does the cooling. An undervolt is not simulated, but the principle is what the temperature model assumes: less voltage, less heat, the same frames with a slower fan.',
+      },
+    ],
+    quiz: [
+      {
+        q: 'Undervolting mainly reduces which of these?',
+        options: ['The clock speed', 'The heat produced', 'The memory capacity', 'The storage speed'],
+        answer: 1,
+        why: 'Lower voltage means less power at the same clocks, and power turns into heat.',
+      },
+      {
+        q: 'What is the sign that you lowered the voltage too far?',
+        options: ['The fans speed up', 'A crash or restart under load', 'The screen gets brighter', 'The drive fills up'],
+        answer: 1,
+        why: 'Too little voltage makes the chip unstable, which shows as a crash or a restart, usually under load.',
+      },
+      {
+        q: 'How should you test a new voltage setting?',
+        options: ['One quick boot is enough', 'Long stress test plus a real game', 'Only check the temperature', 'Ask a friend to try it'],
+        answer: 1,
+        why: 'Boot proves little. Stability needs sustained load, where marginal voltage actually fails.',
+      },
+    ],
+  },
+  {
+    id: 'bios-update',
+    order: 9,
+    title: 'BIOS: what it does and when to update',
+    blurb: 'The firmware that starts the board, and the one case where updating it is required.',
+    minutes: 5,
+    icon: 'settings',
+    partIds: ['mb-msi-b650-tomahawk', 'cpu-r7-7800x3d'],
+    steps: [
+      {
+        title: 'It runs before anything else',
+        text: 'The BIOS is the firmware soldered to the board. It wakes the memory, finds the drives and hands control to the operating system. Without it the CPU sits waiting and nothing appears on screen.',
+      },
+      {
+        title: 'It knows which CPUs it can start',
+        text: 'A board is built for a family of chips, and a newer chip sometimes arrives after the board was manufactured. Then the board needs a newer BIOS to recognise it at all. That is the one unavoidable reason to update.',
+      },
+      {
+        title: 'Most updates are not worth it',
+        text: 'An update you do not need carries risk: a power cut halfway through can leave the board unusable. Update when a CPU is unsupported or a fix matters to you. Otherwise leave a working BIOS alone.',
+      },
+      {
+        title: 'How to do it safely',
+        text: 'Download the file from the board maker only, put it on a small USB stick formatted as FAT32, and use the board menu tool to read it. Never power off during the flash, and never use a file from anywhere but the maker.',
+      },
+      {
+        title: 'The recovery feature',
+        text: 'Many boards have a button that flashes the BIOS from a USB stick without a CPU fitted, usually called BIOS Flashback or Q-Flash Plus. It is what saves you when a new chip will not start at all.',
+      },
+      {
+        title: 'Where you have already seen it',
+        text: 'The Boot page in this app runs the same order: firmware, then memory, then drives, then the operating system. A failed check there is the same idea as a board that cannot recognise its CPU.',
+      },
+    ],
+    quiz: [
+      {
+        q: 'When is a BIOS update genuinely needed?',
+        options: ['Every six months', 'When the board does not recognise a newer CPU', 'When the graphics card is replaced', 'When more storage is added'],
+        answer: 1,
+        why: 'A board made before the chip existed needs a newer BIOS to start it. Otherwise updates carry risk for little gain.',
+      },
+      {
+        q: 'What can ruin a board during an update?',
+        options: ['Using a USB stick', 'Losing power while it flashes', 'Opening the case', 'Fitting a fan'],
+        answer: 1,
+        why: 'A half-written firmware leaves the board unable to start, which is why many have a recovery button.',
+      },
+    ],
+  },
 ];
 
 export const LESSONS_BY_ID = Object.fromEntries(LESSONS.map((lesson) => [lesson.id, lesson]));

@@ -9,6 +9,8 @@ import { statusBadge } from '../ui/summary.js';
 import { productArt } from '../ui/art.js';
 import { pageHeader } from '../ui/common.js';
 import { toast } from '../ui/toast.js';
+import { setSetting } from '../core/settings.js';
+import { scoreFreeBuild } from '../core/gameplay.js';
 
 const PANEL_CATEGORIES = ['case', 'motherboard', 'cpu', 'gpu', 'ram', 'cooler'];
 
@@ -77,6 +79,9 @@ export function render(root) {
   const build = store.getCurrent();
   const caseItem = getItems(build, 'case')[0];
   const count = selectedCount(build);
+  // Scored once per render: the grade is a pure function of the build, so
+  // computing it twice for the badge would be wasted work.
+  const freeScore = count ? scoreFreeBuild(build) : null;
 
   root.innerHTML = `
     <div class="visualizer-page">
@@ -133,17 +138,28 @@ export function render(root) {
                 <button class="viz-tool" type="button" data-viz="glb" title="Download this rig as a .glb 3D file">
                   ${icon('download', 15)}<span>GLB</span>
                 </button>
+                <button class="viz-tool" type="button" data-viz="photo" aria-pressed="false" title="Hide the desk and rings for a clean product shot">
+                  ${icon('camera', 15)}<span>Photo</span>
+                </button>
+                <button class="viz-tool" type="button" data-viz="stats" aria-pressed="false" title="Show frames, draw calls and triangles">
+                  ${icon('activity', 15)}<span>Stats</span>
+                </button>
+                <button class="viz-tool" type="button" data-viz="glass" title="Cycle the glass tint: smoked, clear, dark">
+                  ${icon('layers', 15)}<span>Glass</span>
+                </button>
               </div>
             </div>
           </div>
-          <div class="viz-stage" id="viz-stage">
+          <div class="viz-stage" id="viz-stage" tabindex="0" role="application" aria-label="3D rig preview: arrow keys rotate, plus and minus zoom, Enter inspects the centre part">
             <div class="viz-loading" id="viz-loading">
               <span class="viz-spinner" aria-hidden="true"></span>
               <p>Assembling your 3D rig…</p>
             </div>
           </div>
           <div class="viz-overlay-hint">${icon('zoom', 14)}<span>Drag to orbit · Scroll to zoom · Tap a part to change it</span></div>
+          <div class="viz-stats" id="viz-stats" hidden></div>
           <div class="viz-corner-label">${icon('cube', 13)}<span data-viz-case-name>${caseItem ? escapeHtml(caseItem.name) : 'No case selected'}</span></div>
+        ${freeScore ? `<div class="viz-score" title="Free-build score, from parts value, balance and noise">${icon('star', 12)}<span>${freeScore.grade}</span> ${freeScore.score}/100</div>` : ''}
         </section>
 
         <aside class="viz-panel" id="viz-panel">${sidePanelHTML()}</aside>
@@ -188,7 +204,7 @@ export function render(root) {
 
   let sceneApi = null;
   let disposed = false;
-  const controls = { autoRotate: true, rgb: true, exploded: false, measure: false, angle: 'side', fullscreen: false };
+  const controls = { autoRotate: true, rgb: true, exploded: false, measure: false, angle: 'side', fullscreen: false, photo: false, stats: false };
 
   function showFallback(message, detail = '') {
     const fallbackArt = getItems(store.getCurrent(), 'case')[0];
@@ -379,6 +395,14 @@ export function render(root) {
         build: store.getCurrent(),
         autoRotate: controls.autoRotate,
         rgb: controls.rgb,
+        // Tapping a part in the 3D view turns the rig to look at it and turns
+        // off the slow spin, so the part stays where the player found it.
+        onPick(partId) {
+          if (!partId) return;
+          sceneApi?.focusOn?.(partId);
+          controls.autoRotate = false;
+          updateControls();
+        },
       });
       stage.querySelector('#viz-loading')?.remove();
       stage.classList.add('is-ready');
@@ -405,6 +429,18 @@ export function render(root) {
     measureButton.setAttribute('aria-pressed', String(controls.measure));
     fullscreenButton.classList.toggle('is-active', controls.fullscreen);
     fullscreenButton.setAttribute('aria-pressed', String(controls.fullscreen));
+    const photoButton = page.querySelector('[data-viz="photo"]');
+    if (photoButton) {
+      photoButton.classList.toggle('is-active', controls.photo);
+      photoButton.setAttribute('aria-pressed', String(controls.photo));
+    }
+    const statsButton = page.querySelector('[data-viz="stats"]');
+    if (statsButton) {
+      statsButton.classList.toggle('is-active', controls.stats);
+      statsButton.setAttribute('aria-pressed', String(controls.stats));
+    }
+    const statsPanel = page.querySelector('#viz-stats');
+    if (statsPanel) statsPanel.hidden = !controls.stats;
     viewer.classList.toggle('is-maximized', controls.fullscreen);
     fullscreenButton.innerHTML = controls.fullscreen
       ? `${icon('compress', 15)}<span>Exit full</span>`
@@ -414,6 +450,32 @@ export function render(root) {
     sceneApi?.setRGB(controls.rgb);
     sceneApi?.setExploded(controls.exploded);
     sceneApi?.setMeasure(controls.measure);
+  }
+
+  // The stats badge reads the renderer's own counters, so the numbers are what
+  // the GPU is doing rather than a guess about the build.
+  let statsTimer = null;
+  function renderStats() {
+    const panel = page.querySelector('#viz-stats');
+    if (!panel) return;
+    const draw = () => {
+      if (!controls.stats) return;
+      const stats = sceneApi?.getStats?.();
+      if (!stats) return;
+      // A draw-call alarm next to the numbers: a rig that quietly grows to two
+      // thousand draw calls is what turns 60 fps into 25, and nothing on screen
+      // said so before. The budget is per quality tier, so a simple machine is
+      // held to a lower bar than a high one.
+      const budget = stats.tier === 'simple' ? 220 : 420;
+      const over = stats.calls > budget;
+      const line = `${stats.fps} fps · ${stats.calls} draws · ${(stats.triangles / 1000).toFixed(0)}k tris · ${stats.geometries} meshes · ${stats.tier}`;
+      panel.textContent = over ? `${line} · over budget (${budget} max)` : line;
+      panel.classList.toggle('is-over-budget', over);
+      panel.setAttribute('role', over ? 'alert' : 'status');
+    };
+    draw();
+    if (statsTimer) clearInterval(statsTimer);
+    if (controls.stats) statsTimer = setInterval(draw, 700);
   }
 
   function updateBuildMeta() {
@@ -476,6 +538,21 @@ export function render(root) {
       controls.fullscreen = !controls.fullscreen;
       updateControls();
       sceneApi?.resetView();
+    } else if (action === 'photo') {
+      controls.photo = !controls.photo;
+      sceneApi?.setPhoto?.(controls.photo);
+      updateControls();
+    } else if (action === 'glass') {
+      const order = ['smoked', 'clear', 'dark'];
+      const current = sceneApi?.getGlass?.() || 'smoked';
+      const next = order[(order.indexOf(current) + 1) % order.length];
+      sceneApi?.setGlass?.(next);
+      setSetting({ glass: next });
+      toast('Glass tint', `${next[0].toUpperCase()}${next.slice(1)} panel glass.`, 'info');
+    } else if (action === 'stats') {
+      controls.stats = !controls.stats;
+      updateControls();
+      renderStats();
     } else if (action === 'glb') {
       const bytes = sceneApi?.exportGLB?.();
       if (!bytes) {
@@ -512,6 +589,23 @@ export function render(root) {
   });
 
   function onKeyDown(event) {
+    // Keyboard control of the rig. Arrow keys orbit, +/- zoom, Enter picks the
+    // part in the middle. Only while the 3D panel has focus, so typing in a
+    // field elsewhere never spins the model.
+    const focusNode = document.activeElement;
+    const inViewer = viewer === focusNode || viewer.contains(focusNode);
+    const rigKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '-', '=', 'Enter'];
+    if (rigKeys.includes(event.key) && inViewer && sceneApi) {
+      event.preventDefault();
+      if (event.key === 'ArrowLeft') sceneApi.nudge?.(-0.18, 0);
+      else if (event.key === 'ArrowRight') sceneApi.nudge?.(0.18, 0);
+      else if (event.key === 'ArrowUp') sceneApi.nudge?.(0, -0.12);
+      else if (event.key === 'ArrowDown') sceneApi.nudge?.(0, 0.12);
+      else if (event.key === '+' || event.key === '=') sceneApi.zoom?.(0.9);
+      else if (event.key === '-') sceneApi.zoom?.(1.1);
+      else if (event.key === 'Enter') sceneApi.pickCenter?.();
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (!shareOverlay.hidden) {
       shareOverlay.hidden = true;
@@ -537,6 +631,7 @@ export function render(root) {
 
   return () => {
     disposed = true;
+    if (statsTimer) clearInterval(statsTimer);
     document.removeEventListener('keydown', onKeyDown);
     unsubscribe();
     sceneApi?.dispose();

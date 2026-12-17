@@ -13,8 +13,10 @@
 
 import { CATEGORIES } from '../data/hardware.js';
 import { getIds } from './build.js';
+import { readKey, writeKey } from './local-store.js';
 
 const KEY = 'pcbs.achv.v1';
+const ACHV_VERSION = 2;
 
 const listeners = new Set();
 
@@ -22,8 +24,7 @@ let state = load();
 
 function load() {
   try {
-    const raw = localStorage.getItem(KEY);
-    const parsed = raw ? JSON.parse(raw) : null;
+    const parsed = readKey(KEY, ACHV_VERSION, null);
     if (!parsed || typeof parsed !== 'object') return { counters: {}, unlocked: {} };
     const counters = {};
     Object.entries(parsed.counters || {}).forEach(([key, value]) => {
@@ -40,11 +41,7 @@ function load() {
 }
 
 function persist() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* achievements simply do not stick in a browser that blocks storage */
-  }
+  writeKey(KEY, ACHV_VERSION, state);
 }
 
 function emit(payload) {
@@ -71,6 +68,26 @@ export function onAchievements(handler) {
  * A rule reading `build` looks at the build open in the builder right now.
  */
 export const ACHIEVEMENTS = [
+  {
+    id: 'no-mistake-job', title: 'Clean pair of hands', group: 'Career', tier: 'silver', points: 30,
+    text: 'Finish a customer job without a single assembly mistake.',
+    goal: 1, measure: (ctx) => ctx.career.cleanJobs,
+  },
+  {
+    id: 'five-star-job', title: 'Five stars', group: 'Career', tier: 'gold', points: 45,
+    text: 'Deliver a build the customer rates five stars.',
+    goal: 1, measure: (ctx) => ctx.career.fiveStars,
+  },
+  {
+    id: 'job-under-budget', title: 'Left change on the table', group: 'Career', tier: 'silver', points: 25,
+    text: 'Finish a job at least 15 percent under its budget.',
+    goal: 1, measure: (ctx) => ctx.career.thriftyJobs,
+  },
+  {
+    id: 'hint-free', title: 'Figured it out alone', group: 'Career', tier: 'bronze', points: 20,
+    text: 'Finish a job without buying a single hint.',
+    goal: 1, measure: (ctx) => ctx.career.noHintJobs,
+  },
   {
     id: 'first-save', title: 'First build on the shelf', group: 'Saving', tier: 'bronze', points: 10,
     text: 'Save one build to the library.',
@@ -326,6 +343,10 @@ export function makeContext({ savedBuilds = [], career = {}, learn = {}, build =
       jobsDone: Number(career.jobsDone) || 0,
       repaired: Number(career.repaired) || 0,
       starsTotal: Number(career.starsTotal) || 0,
+      cleanJobs: Number(career.cleanJobs) || 0,
+      fiveStars: Number(career.fiveStars) || 0,
+      thriftyJobs: Number(career.thriftyJobs) || 0,
+      noHintJobs: Number(career.noHintJobs) || 0,
     },
     learn: { passed: Number(learn.passed) || 0 },
     build: build ? { coreFilled: filled, coreTotal: CATEGORIES.filter((category) => category.required).length } : null,

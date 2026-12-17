@@ -567,3 +567,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* --- history row: what changed against the previous version -------------- */
+.hist-diff {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #9fb2cc;
+}
+.hist-diff--same {
+  color: #6b7c93;
+  font-style: italic;
+}

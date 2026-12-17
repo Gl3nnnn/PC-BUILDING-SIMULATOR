@@ -20,7 +20,7 @@ export function modeSwitchHTML() {
       data-mode="${mode.id}"
       aria-pressed="${mode.id === active ? 'true' : 'false'}"
       title="${escapeHtml(mode.tagline)}"
-    >${icon(mode.icon, 14)}<span>${escapeHtml(mode.title)}</span></button>
+    >${icon(mode.icon, 14)}<span class="mode-chip-label">${escapeHtml(mode.title)}</span></button>
   `).join('');
 }
 
