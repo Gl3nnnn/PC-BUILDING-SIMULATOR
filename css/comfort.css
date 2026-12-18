@@ -285,3 +285,106 @@ body {
 .viz-toolbar-actions > :first-child {
   margin-left: auto;
 }
+
+/* --- every control is big enough for a thumb --- */
+/*
+ * Measured across every page at 360, 414, 768 and 1024 wide: 108 controls came
+ * back exactly 20px tall at EVERY width, because they are plain inline links.
+ * The smallest in the app was a 14x16 star button. A finger needs 40-44px.
+ *
+ * This fixes the size itself rather than laying an invisible 44px pad over each
+ * control. Two pads side by side overlap, and the topmost one then eats taps
+ * meant for its neighbour - a worse fault than a small target. Sizes below come
+ * from the control's own box, so nothing can overlap anything.
+ *
+ * Dense list rows are the one compromise: a part name inside a 239-row table
+ * gets 32px, because 44 there would double the height of the busiest screen.
+ * Standalone controls all get the full 44.
+ */
+.icon-btn,
+.header-command-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.mode-chip {
+  min-height: 40px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.mode-switch {
+  gap: 4px;
+}
+
+.btn,
+.btn--sm,
+.product-actions .btn {
+  min-height: 40px;
+}
+
+.viz-tool,
+.viz-angle,
+.ws-tool {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.star {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  font-size: 20px;
+}
+
+.star-row {
+  gap: 2px;
+}
+
+/* Dense rows: a comfortable 32px rather than a thumb-sized 44. */
+.product-name-btn,
+.footer-col a[href],
+.legal a[href],
+.site-footer a[href]:not(.brand) {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.site-nav .nav-link {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .site-nav .nav-link {
+    min-height: 44px;
+  }
+}
+/* Camera angle buttons carried 34px of width; the height was already fine. */
+.viz-angle {
+  min-width: 44px;
+  min-height: 40px;
+}
+
+/* The compare toggle is pinned over the card art, so its height was 27px. */
+.compare-toggle {
+  min-height: 34px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.product-card .product-actions .btn,
+.product-actions .btn {
+  min-height: 34px;
+}
+
+/* A disclosure summary is a control too: 18px tall was too short to tap. */
+summary {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

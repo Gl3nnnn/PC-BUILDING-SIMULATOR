@@ -19,7 +19,8 @@
     "check": "npm run validate && npm run check:prices && npm run precache:check && npm run check:pages && npm run check:exports && npm test",
     "check:screens": "node tests/screens.mjs",
     "check:flows": "node tests/flows.mjs",
-    "check:drag": "node tests/drag.mjs"
+    "check:drag": "node tests/drag.mjs",
+    "check:narrow": "node tests/narrow.mjs"
   }
 }
 

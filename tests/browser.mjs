@@ -281,7 +281,9 @@ export async function launch() {
  * Open a URL in its own tab, wait for it to settle, and collect its errors.
  * The session is kept open so a caller can click and type in the page.
  */
-export async function openPage(client, url) {
+export async function openPage(client, url, size = {}) {
+  const width = size.width || VIEWPORT.width;
+  const height = size.height || VIEWPORT.height;
   const { targetId } = await client.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await client.send('Target.attachToTarget', { targetId, flatten: true });
 
@@ -293,10 +295,11 @@ export async function openPage(client, url) {
   await client.send('Network.enable', {}, sessionId);
   await client.send('Network.setBlockedURLs', { urls: ['*sw.js'] }, sessionId);
   // Headless Chrome starts with a small window. A real mouse click can only
-  // land on what is inside the viewport, so give every page a desktop size.
+  // land on what is inside the viewport, so every page gets an explicit size.
+  // A caller can ask for a narrower one to check the phone and tablet layouts.
   await client.send(
     'Emulation.setDeviceMetricsOverride',
-    { width: VIEWPORT.width, height: VIEWPORT.height, deviceScaleFactor: 1, mobile: false },
+    { width, height, deviceScaleFactor: 1, mobile: width < 700 },
     sessionId,
   );
 
