@@ -64,9 +64,12 @@ export function isLessonPassed(id) {
 }
 
 export function getLearningStats(total) {
-  const passed = Object.values(state.lessons).filter((entry) => entry.passed).length;
-  const attempts = Object.values(state.lessons).reduce((sum, entry) => sum + (entry.attempts || 0), 0);
-  return { passed, total: total || 0, attempts };
+  const entries = Object.values(state.lessons);
+  const passed = entries.filter((entry) => entry.passed).length;
+  const attempts = entries.reduce((sum, entry) => sum + (entry.attempts || 0), 0);
+  // A lesson passed on its very first attempt: no retake, no lucky guess later.
+  const firstTry = entries.filter((entry) => entry.passed && entry.attempts === 1).length;
+  return { passed, total: total || 0, attempts, firstTry };
 }
 
 /**

@@ -50,6 +50,8 @@ function freshProfile() {
     fiveStars: 0,
     thriftyJobs: 0,
     noHintJobs: 0,
+    perfectRepairs: 0,
+    swiftRepairs: 0,
     startedAt: new Date().toISOString(),
   };
 }
@@ -83,6 +85,8 @@ function sanitize(raw) {
     fiveStars: Math.max(0, Math.round(Number(profile.fiveStars) || 0)),
     thriftyJobs: Math.max(0, Math.round(Number(profile.thriftyJobs) || 0)),
     noHintJobs: Math.max(0, Math.round(Number(profile.noHintJobs) || 0)),
+    perfectRepairs: Math.max(0, Math.round(Number(profile.perfectRepairs) || 0)),
+    swiftRepairs: Math.max(0, Math.round(Number(profile.swiftRepairs) || 0)),
     startedAt: typeof profile.startedAt === 'string' ? profile.startedAt : base.profile.startedAt,
   };
 
@@ -442,6 +446,11 @@ export function finishRepair({ id, payout, stars = 5, seconds = 0, target = 300 
   state.profile.wallet += charged;
   state.profile.earned += charged;
   state.profile.xp += Math.round(120 * stars * factor);
+
+  // A repair at full pay with top marks means the clock never bit; a repair
+  // finished in under 60 percent of the limit counts as a swift fix.
+  if (factor === 1 && stars >= 5) state.profile.perfectRepairs += 1;
+  if (Number(seconds) <= limit * 0.6) state.profile.swiftRepairs += 1;
   persist();
   emit('repair', { id, payout: charged });
   return { payout: charged, duplicate: false, penalty: 1 - factor, overrun };

@@ -196,7 +196,47 @@ export const ACHIEVEMENTS = [
   {
     id: 'graduate', title: 'Graduate', group: 'Learning', tier: 'gold', points: 50,
     text: 'Pass every lesson.',
-    goal: 6, measure: (ctx) => ctx.learn.passed,
+    goal: 1, measure: (ctx) => (ctx.learn.total > 0 && ctx.learn.passed >= ctx.learn.total ? 1 : 0),
+  },
+  {
+    id: 'twelve-stars', title: 'Three good weeks', group: 'Career', tier: 'silver', points: 30,
+    text: 'Collect twelve stars across your deliveries.',
+    goal: 12, measure: (ctx) => ctx.career.starsTotal,
+  },
+  {
+    id: 'bench-of-eight', title: 'Whole bench', group: 'Career', tier: 'gold', points: 45,
+    text: 'Fix eight broken PCs on the repair bench.',
+    goal: 8, measure: (ctx) => ctx.career.repaired,
+  },
+  {
+    id: 'repair-first-try', title: 'Right the first time', group: 'Career', tier: 'silver', points: 30,
+    text: 'Fix a PC without losing a single second to the clock.',
+    goal: 1, measure: (ctx) => ctx.career.perfectRepairs,
+  },
+  {
+    id: 'repair-quick', title: 'In and out', group: 'Career', tier: 'silver', points: 30,
+    text: 'Fix a PC inside 60 percent of its time limit.',
+    goal: 1, measure: (ctx) => ctx.career.swiftRepairs,
+  },
+  {
+    id: 'studious', title: 'Studious', group: 'Learning', tier: 'silver', points: 35,
+    text: 'Pass nine lessons.',
+    goal: 9, measure: (ctx) => ctx.learn.passed,
+  },
+  {
+    id: 'flawless-quiz', title: 'No second go', group: 'Learning', tier: 'silver', points: 30,
+    text: 'Pass five lessons without a single retake.',
+    goal: 5, measure: (ctx) => ctx.learn.firstTry,
+  },
+  {
+    id: 'earned-25k', title: 'Making a living', group: 'Career', tier: 'silver', points: 30,
+    text: 'Earn 25,000 pesos from jobs and repairs.',
+    goal: 25000, measure: (ctx) => ctx.career.earned,
+  },
+  {
+    id: 'level-ten', title: 'Master builder', group: 'Career', tier: 'gold', points: 60,
+    text: 'Reach career level 10.',
+    goal: 10, measure: (ctx) => ctx.career.level,
   },
 ];
 
@@ -347,8 +387,17 @@ export function makeContext({ savedBuilds = [], career = {}, learn = {}, build =
       fiveStars: Number(career.fiveStars) || 0,
       thriftyJobs: Number(career.thriftyJobs) || 0,
       noHintJobs: Number(career.noHintJobs) || 0,
+      perfectRepairs: Number(career.perfectRepairs) || 0,
+      swiftRepairs: Number(career.swiftRepairs) || 0,
+      earned: Number(career.earned) || 0,
     },
-    learn: { passed: Number(learn.passed) || 0 },
+    // `total` is how many lessons the app ships; a passed count alone cannot
+    // tell a finished course from a half-finished one after lessons are added.
+    learn: {
+      passed: Number(learn.passed) || 0,
+      total: Number(learn.total) || 0,
+      firstTry: Number(learn.firstTry) || 0,
+    },
     build: build ? { coreFilled: filled, coreTotal: CATEGORIES.filter((category) => category.required).length } : null,
   };
 }
