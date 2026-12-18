@@ -138,13 +138,32 @@ function errorMarkup(error, routeName = '') {
   `;
 }
 
+function notFoundMarkup(attempted) {
+  const shown = escapeHtml(String(attempted || '').slice(0, 60));
+  return `
+    <div class="route-error route-error--missing">
+      <span class="route-error-icon">${icon('search', 30)}</span>
+      <h1>${escapeHtml(tp('notFoundTitle', 'Page not found'))}</h1>
+      <p>${escapeHtml(tp('notFoundBody', 'There is no page at this address.'))}${shown ? ` <code>#/${shown}</code>` : ''}</p>
+      <div class="route-error-actions">
+        <a class="btn btn--primary" href="#/home">${icon('home', 15)}<span>${escapeHtml(tp('notFoundHome', 'Back home'))}</span></a>
+        <a class="btn btn--ghost" href="#/builder">${icon('search', 15)}<span>${escapeHtml(tp('notFoundBrowse', 'Browse the parts catalogue'))}</span></a>
+      </div>
+    </div>
+  `;
+}
+
 function renderRoute() {
   const parsed = parseHash();
   if (parsed.name === 'share') {
     handleShareRoute(parsed.params);
     return;
   }
-  const routeName = PAGES[parsed.name] ? parsed.name : 'home';
+  // A mistyped or retired address used to fall through to Home while the
+  // address bar kept the typo, so the player could not tell the page was
+  // missing. It now says so, and offers the way back.
+  const known = Boolean(PAGES[parsed.name]);
+  const routeName = known ? parsed.name : 'home';
   const page = PAGES[routeName];
 
   document.body.dataset.route = routeName;
@@ -161,13 +180,20 @@ function renderRoute() {
   closeModal();
   setMenu(false);
   ROOT.innerHTML = '';
-  try {
-    const cleanup = page.render(ROOT, { params: parsed.params, route: routeName });
-    currentCleanup = typeof cleanup === 'function' ? cleanup : null;
-  } catch (error) {
-    console.error(error);
-    reportError('route', error, `The ${page.title} page could not be opened.`, { silent: true });
-    ROOT.innerHTML = errorMarkup(error, routeName);
+
+  if (!known) {
+    currentCleanup = null;
+    reportError('route', new Error(`Unknown address #/${parsed.name}`), `The address #/${parsed.name} does not match any page.`, { silent: true });
+    ROOT.innerHTML = notFoundMarkup(parsed.name);
+  } else {
+    try {
+      const cleanup = page.render(ROOT, { params: parsed.params, route: routeName });
+      currentCleanup = typeof cleanup === 'function' ? cleanup : null;
+    } catch (error) {
+      console.error(error);
+      reportError('route', error, `The ${page.title} page could not be opened.`, { silent: true });
+      ROOT.innerHTML = errorMarkup(error, routeName);
+    }
   }
 
   // A save that never happened used to be invisible. The storage layer calls
@@ -178,13 +204,16 @@ function renderRoute() {
   });
 
   updateHeader();
-  updateNav(routeName);
-  hydrateModeSwitch(HEADER, routeName);
+  // No menu link is highlighted for a missing page: claiming Home is current
+  // would tell the player they are somewhere they are not.
+  updateNav(known ? routeName : '');
+  hydrateModeSwitch(HEADER, known ? routeName : 'home');
   applyShell(document);
   // Shell first, then the page's own copy: the page walk skips anything the
   // shell already translated, so order here is what prevents double work.
   applyPageCopy(document);
-  setDocumentTitle(routeName);
+  if (known) setDocumentTitle(routeName);
+  else document.title = 'Page not found \u2014 PC Build Studio';
   window.scrollTo(0, 0);
 }
 
