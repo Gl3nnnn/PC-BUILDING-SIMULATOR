@@ -5,6 +5,7 @@ import { createSurfaceKit } from './rig/surfaces.js';
 import { createRigControls } from './rig/camera.js';
 import { buildGLB } from './rig/export-glb.js';
 import { createFanKit } from './rig/fan.js';
+import { createWorkbench } from './rig/workbench.js';
 import { buildCable, sleeveMaterial } from './rig/cable.js';
 import { EXPLODE_KEYS, categoryTravel, explodeTargets, groupForCategory, isExploded } from './rig/explode.js';
 import { photoSize, resolvePhotoPreset } from './rig/photo.js';
@@ -351,71 +352,20 @@ export function createPCScene(container, options = {}) {
   }
 
   /* --- workshop bench ------------------------------------------------------ */
-  // Only built for the workshop page. The visualizer keeps the clean turntable;
-  // the workshop puts the rig on a real bench with a pegboard behind it and a
-  // parts tray in front, which is what makes assembly feel like a workbench.
+  // Only built for the workshop page: the visualizer keeps the clean turntable.
+  // The bench, pegboard, tray and mat live in rig/workbench.js so their sizes
+  // can be checked without a renderer.
 
-  const workbench = new THREE.Group();
   if (options.workbench) {
-    const benchTop = mat('ws-bench-top', () => new THREE.MeshStandardMaterial({ color: 0x3b2517, roughness: 0.82, metalness: 0.03 }));
-    const benchEdge = mat('ws-bench-edge', () => new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.8, metalness: 0.1 }));
-    const steel = mat('ws-steel', () => new THREE.MeshStandardMaterial({ color: 0x515c6e, metalness: 0.86, roughness: 0.34 }));
-    const pegMat = mat('ws-peg', () => new THREE.MeshStandardMaterial({ color: 0x1a222f, roughness: 0.66, metalness: 0.32 }));
-    const trayMat = mat('ws-tray', () => new THREE.MeshStandardMaterial({ color: 0x141b26, roughness: 0.6, metalness: 0.4 }));
-
-    // Bench surface: a worktop wide enough to hold the rig and the tray, kept
-    // under the case so the camera never looks along a big floating slab.
-    const bench = addBox(workbench, 2.45, 0.06, 1.62, 0, PLATFORM_Y - 0.045, 0.12, benchTop);
-    bench.receiveShadow = true;
-    addBox(workbench, 2.5, 0.012, 1.68, 0, PLATFORM_Y - 0.08, 0.12, benchEdge);
-    // Drawer front on the bench edge.
-    addBox(workbench, 0.92, 0.18, 0.04, 0.5, PLATFORM_Y - 0.19, 0.9, benchEdge);
-    addBox(workbench, 0.3, 0.022, 0.026, 0.5, PLATFORM_Y - 0.12, 0.93, steel);
-
-    // Pegboard behind the bench, with tools hung on it. Kept below the rig's
-    // top and close to the back so it frames the case instead of towering over
-    // it as a bright wall.
-    const peg = addBox(workbench, 2.1, 1.06, 0.04, 0, PLATFORM_Y + 0.5, -0.78, pegMat);
-    peg.receiveShadow = true;
-    addBox(workbench, 2.16, 0.032, 0.06, 0, PLATFORM_Y + 1.03, -0.78, steel);
-    addBox(workbench, 2.16, 0.032, 0.06, 0, PLATFORM_Y - 0.02, -0.78, steel);
-    for (let index = 0; index < 5; index += 1) {
-      const x = -0.8 + index * 0.4;
-      addCylinder(workbench, 0.005, 0.005, 0.04, x, PLATFORM_Y + 0.82, -0.755, steel, 10, 'z').castShadow = false;
-      addBox(workbench, 0.04, 0.16 + (index % 3) * 0.04, 0.016, x, PLATFORM_Y + 0.72, -0.75, steel).castShadow = false;
-    }
-
-    // Parts tray in front, divided into three bins.
-    addBox(workbench, 0.56, 0.026, 0.18, -0.62, PLATFORM_Y + 0.005, 0.52, trayMat);
-    addBox(workbench, 0.56, 0.045, 0.014, -0.62, PLATFORM_Y + 0.03, 0.43, trayMat).castShadow = false;
-    addBox(workbench, 0.56, 0.045, 0.014, -0.62, PLATFORM_Y + 0.03, 0.61, trayMat).castShadow = false;
-    for (let index = -1; index <= 1; index += 1) {
-      addBox(workbench, 0.011, 0.045, 0.18, -0.62 + index * 0.17, PLATFORM_Y + 0.03, 0.52, trayMat).castShadow = false;
-    }
-    // Screwdriver and a thermal paste tube lying in the tray.
-    addCylinder(workbench, 0.01, 0.01, 0.15, -0.68, PLATFORM_Y + 0.04, 0.52, steel, 14, 'x').castShadow = false;
-    addCylinder(workbench, 0.007, 0.007, 0.045, -0.77, PLATFORM_Y + 0.04, 0.52, steel, 12, 'x').castShadow = false;
-    const pasteMat = mat('ws-paste', () => new THREE.MeshStandardMaterial({ color: 0xdfe7f4, roughness: 0.5, metalness: 0.1 }));
-    addCylinder(workbench, 0.011, 0.011, 0.08, -0.46, PLATFORM_Y + 0.045, 0.52, pasteMat, 14, 'x').castShadow = false;
-
-    // Anti-static mat under the rig, level with the feet rather than over them.
-    const matMat = mat('ws-mat', () => new THREE.MeshStandardMaterial({ color: 0x131d29, roughness: 0.92, metalness: 0.06 }));
-    addBox(workbench, 0.92, 0.005, 0.72, 0, PLATFORM_Y - 0.012, 0, matMat).receiveShadow = true;
-
-    scene.add(workbench);
+    scene.add(createWorkbench({ addBox, addCylinder, mat, platformY: PLATFORM_Y }));
   }
 
   // Panels taken off the rig are laid out on the bench beside it, so removing
   // a panel reads as a real panel put down instead of the side going missing.
   // (Built lazily by setPanel below; nothing to do here until one is removed.)
 
-  /* --- RGB registration
-
-  /* --- RGB registration --------------------------------------------------- */
-
-
-
   /* --- primitive helpers -------------------------------------------------- */
+
 
 
 
