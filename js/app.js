@@ -179,7 +179,7 @@ function renderRoute() {
 
   updateHeader();
   updateNav(routeName);
-  hydrateModeSwitch(HEADER);
+  hydrateModeSwitch(HEADER, routeName);
   applyShell(document);
   // Shell first, then the page's own copy: the page walk skips anything the
   // shell already translated, so order here is what prevents double work.
@@ -637,7 +637,7 @@ const actionHandlers = {
     const mode = button.dataset.mode;
     if (!mode) return;
     setActiveMode(mode);
-    hydrateModeSwitch(HEADER);
+    hydrateModeSwitch(HEADER, routeName);
     const destination = { free: '#/builder', career: '#/career', learn: '#/learn' }[mode];
     if (destination && location.hash !== destination) location.hash = destination;
   },

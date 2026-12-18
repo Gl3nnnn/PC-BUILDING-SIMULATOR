@@ -1001,3 +1001,40 @@
     gap: 5px;
   }
 }
+
+/* --- audit fixes: readable pill, complete chip row, tidy mode chip --- */
+
+/* The header pill was squeezing "0 parts" and "P0.00" onto two cramped lines.
+   Giving the value a row of its own with no wrap keeps it on one line. */
+.header-pill-value {
+  white-space: nowrap;
+  gap: 1px;
+}
+
+.header-pill-value span,
+.header-pill-value strong {
+  white-space: nowrap;
+}
+
+/* The category chip row scrolled sideways with no end padding, so the last
+   chip was sliced by the container edge. Trailing padding plus scroll snap
+   means the final chip always lands fully inside the viewport. */
+@media (max-width: 900px) {
+  .db-category-row {
+    padding-right: 18px;
+    padding-left: 2px;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+  }
+
+  .db-cat-chip {
+    scroll-snap-align: end;
+  }
+}
+
+/* A chip row that fits wraps instead of hiding options. */
+@media (min-width: 901px) {
+  .db-category-row {
+    row-gap: 8px;
+  }
+}

@@ -80,10 +80,11 @@ function shade(hex, amount) {
   return `#${adjust(r)}${adjust(g)}${adjust(b)}`;
 }
 
-function fanFace(cx, cy, radius, accent, ringOpacity = 0.9) {
+function fanFace(cx, cy, radius, accent, ringOpacity = 0.9, item = null) {
+  const rgb = Boolean(item?.specs?.rgb);
   const blades = Array.from({ length: 7 }, (_, index) => {
     const rotation = (index * 360) / 7;
-    return `<ellipse cx="${cx}" cy="${cy - radius * 0.52}" rx="${radius * 0.26}" ry="${radius * 0.46}" fill="#1c2333" stroke="rgba(255,255,255,0.06)" transform="rotate(${rotation} ${cx} ${cy})"/>`;
+    return `<ellipse cx="${cx}" cy="${cy - radius * 0.52}" rx="${radius * 0.26}" ry="${radius * 0.46}" fill="${rgb ? shade(accent, -0.35) : '#1c2333'}" stroke="rgba(255,255,255,0.06)" transform="rotate(${rotation} ${cx} ${cy})"/>`;
   }).join('');
   return `
     <circle cx="${cx}" cy="${cy}" r="${radius}" fill="#0a0d15" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
@@ -94,7 +95,13 @@ function fanFace(cx, cy, radius, accent, ringOpacity = 0.9) {
   `;
 }
 
-function cpuArt(accent) {
+function cpuArt(accent, item) {
+  const spec = item?.specs || {};
+  const cores = Math.max(2, Number(spec.cores) || 4);
+  const threads = Math.max(cores, Number(spec.threads) || cores);
+  const sockets = String(spec.socket || '');
+  const unlocked = Boolean(spec.unlocked);
+  const hasIgpu = Boolean(spec.iGPU);
   const pins = [];
   for (let index = 0; index < 9; index += 1) {
     const offset = 116 + index * 11;
@@ -103,6 +110,22 @@ function cpuArt(accent) {
     pins.push(`<rect x="108" y="${offset}" width="7" height="4" rx="1" fill="#c7cfdd" opacity="0.65"/>`);
     pins.push(`<rect x="205" y="${offset}" width="7" height="4" rx="1" fill="#c7cfdd" opacity="0.65"/>`);
   }
+  const cols = cores >= 12 ? 4 : cores >= 8 ? 3 : 2;
+  const rows = Math.max(2, Math.min(4, Math.ceil(cores / cols)));
+  const cellW = (38 - (cols - 1) * 2) / cols;
+  const cellH = (34 - (rows - 1) * 2) / rows;
+  const dies = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const x = (141 + col * (cellW + 2)).toFixed(1);
+      const y = (83 + row * (cellH + 2)).toFixed(1);
+      dies.push(`<rect x="${x}" y="${y}" width="${cellW.toFixed(1)}" height="${cellH.toFixed(1)}" rx="1" fill="${shade(accent, 0.28)}" opacity="${(0.46 + ((row + col) % 2) * 0.16).toFixed(2)}"/>`);
+    }
+  }
+  const marks = [];
+  if (unlocked) marks.push(`<rect x="108" y="52" width="104" height="96" rx="10" fill="none" stroke="${shade(accent, 0.35)}" stroke-width="2" opacity="0.85"/>`);
+  if (hasIgpu) marks.push(`<circle cx="196" cy="132" r="3" fill="#6ee7a8" opacity="0.9"/>`);
+  const label = `${sockets} · ${threads}T`.trim().toUpperCase();
   return `
     <g transform="rotate(-5 160 100)">
       ${pins.join('')}
@@ -110,38 +133,48 @@ function cpuArt(accent) {
       <rect x="116" y="60" width="88" height="80" rx="5" fill="#0b0e17" stroke="rgba(255,255,255,0.08)"/>
       <rect x="134" y="76" width="52" height="48" rx="4" fill="url(#accent)" opacity="0.92"/>
       <rect x="141" y="83" width="38" height="34" rx="2" fill="#0a0d18" opacity="0.72"/>
-      <path d="M145 90h30M145 98h30M145 106h30" stroke="${shade(accent, 0.4)}" stroke-width="1.4" opacity="0.55"/>
+      ${dies.join('')}
+      ${marks.join('')}
       <circle cx="124" cy="68" r="2.5" fill="${accent}" opacity="0.9"/>
       <path d="M114 138h92" stroke="rgba(255,255,255,0.12)"/>
-      <text x="160" y="164" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9" letter-spacing="2.5" fill="${accent}" opacity="0.8">PROCESSOR</text>
+      <text x="160" y="164" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.5" letter-spacing="1.6" fill="${accent}" opacity="0.85">${escapeHtml(label)}</text>
     </g>
   `;
 }
 
-function motherboardArt(accent) {
-  const slots = Array.from({ length: 4 }, (_, index) => `<rect x="${224 + index * 10}" y="52" width="6" height="68" rx="2" fill="#0a0f1a" stroke="${shade(accent, -0.1)}" stroke-width="0.8"/>`).join('');
+function motherboardArt(accent, item) {
+  const spec = item?.specs || {};
+  const form = String(spec.formFactor || 'ATX');
+  const chipset = String(spec.chipset || '');
+  const memorySlots = Math.max(2, Math.min(4, Number(spec.memorySlots) || 4));
+  const m2 = Math.max(1, Math.min(3, Number(spec.m2Slots) || 1));
+  const wifi = Boolean(spec.wifi);
+  const board = form.includes('Mini') ? { x: 62, y: 40, w: 196, h: 120 } : form.includes('Micro') ? { x: 54, y: 32, w: 212, h: 136 } : { x: 46, y: 28, w: 228, h: 144 };
+  const slots = Array.from({ length: memorySlots }, (_, index) => `<rect x="${224 + index * 10}" y="52" width="6" height="68" rx="2" fill="#0a0f1a" stroke="${shade(accent, -0.1)}" stroke-width="0.8"/>`).join('');
+  const m2Slots = Array.from({ length: m2 }, (_, index) => `<rect x="${100 + index * 44}" y="118" width="38" height="6" rx="2" fill="#131c2d" stroke="${accent}" stroke-opacity="0.35"/>`).join('');
+  const antenna = wifi ? `<path d="M244 22v12M252 18v16" stroke="${accent}" stroke-width="2.5" stroke-linecap="round" opacity="0.85"/>` : '';
   const traces = [
     'M70 150h30v-28h18', 'M86 52v20h22v16', 'M206 150h14v-20h22', 'M70 96h20v12h14',
     'M180 52v22h26', 'M150 150v-16h22', 'M70 124h14v14', 'M190 116h26v18',
   ].map((path, index) => `<path d="${path}" fill="none" stroke="${accent}" stroke-width="1" opacity="${0.14 + (index % 3) * 0.06}"/>`).join('');
   return `
     <g transform="translate(0 4)">
-      <rect x="46" y="28" width="228" height="144" rx="8" fill="#0c1826" stroke="rgba(120,180,255,0.28)" stroke-width="1.2"/>
-      <rect x="52" y="34" width="216" height="132" rx="5" fill="none" stroke="rgba(255,255,255,0.05)"/>
+      <rect x="${board.x}" y="${board.y}" width="${board.w}" height="${board.h}" rx="8" fill="#0c1826" stroke="rgba(120,180,255,0.28)" stroke-width="1.2"/>
+      <rect x="${board.x + 6}" y="${board.y + 6}" width="${board.w - 12}" height="${board.h - 12}" rx="5" fill="none" stroke="rgba(255,255,255,0.05)"/>
+      ${antenna}
       ${traces}
       <rect x="76" y="46" width="66" height="70" rx="4" fill="#0a111c" stroke="rgba(255,255,255,0.1)"/>
       <rect x="84" y="54" width="50" height="50" rx="2" fill="#111a29" stroke="${accent}" stroke-opacity="0.4"/>
       <path d="M92 62h34M92 70h34M92 78h34M92 86h34M92 94h34" stroke="rgba(160,200,255,0.2)" stroke-width="1"/>
       ${slots}
-      <rect x="86" y="128" width="96" height="10" rx="3" fill="#131c2d" stroke="${accent}" stroke-opacity="0.3"/>
-      <rect x="86" y="144" width="72" height="8" rx="2" fill="#0d1524" stroke="rgba(255,255,255,0.08)"/>
+      ${m2Slots}
       <rect x="192" y="120" width="42" height="30" rx="4" fill="url(#metal)" stroke="rgba(255,255,255,0.1)"/>
       <path d="M200 128h26M200 134h26M200 140h26" stroke="rgba(255,255,255,0.15)"/>
       <rect x="76" y="40" width="88" height="5" rx="2" fill="${accent}" opacity="0.75"/>
       <circle cx="60" cy="44" r="3" fill="#0a0d14" stroke="rgba(255,255,255,0.2)"/>
       <circle cx="260" cy="160" r="3" fill="#0a0d14" stroke="rgba(255,255,255,0.2)"/>
       <circle cx="60" cy="158" r="3" fill="#0a0d14" stroke="rgba(255,255,255,0.2)"/>
-      <text x="160" y="186" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9" letter-spacing="2.5" fill="${accent}" opacity="0.8">MAINBOARD</text>
+      <text x="160" y="190" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.5" letter-spacing="1.6" fill="${accent}" opacity="0.85">${escapeHtml(`${chipset || 'MAINBOARD'} · ${form}`.toUpperCase())}</text>
     </g>
   `;
 }
@@ -460,24 +493,39 @@ function coolerArt(accent, item) {
       <text x="160" y="190" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9" letter-spacing="2.5" fill="${accent}" opacity="0.8">LIQUID COOLING</text>
     `;
   }
-  const fins = Array.from({ length: 9 }, (_, index) => `<path d="M112 ${54 + index * 9}h58" stroke="rgba(200,215,240,0.3)" stroke-width="3"/>`).join('');
+  const spec = item?.specs || {};
+  const height = Number(spec.height) || 155;
+  const fanCount = Math.max(1, Math.min(2, Number(spec.fans) || 1));
+  const rgb = Boolean(spec.rgb);
+  const towerH = height >= 155 ? 104 : height >= 130 ? 92 : 78;
+  const towerTop = 142 - towerH;
+  const finCount = Math.max(6, Math.round(towerH / 9));
+  const finRows = Array.from({ length: finCount }, (_, index) => `<path d="M112 ${towerTop + 8 + index * 9}h58" stroke="rgba(200,215,240,0.3)" stroke-width="3"/>`).join('');
+  const fans = [0, 1].slice(0, fanCount).map((index) => {
+    const cx = 200;
+    const cy = fanCount === 1 ? 94 : 74 + index * 44;
+    const r = fanCount === 1 ? 34 : 24;
+    return `
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="#0a0d15" stroke="${rgb ? accent : 'rgba(255,255,255,0.1)'}"/>
+      <g>
+        <ellipse cx="${cx}" cy="${cy - r * 0.53}" rx="${r * 0.26}" ry="${r * 0.53}" fill="#232b3d" opacity="0.9"/>
+        <ellipse cx="${cx}" cy="${cy - r * 0.53}" rx="${r * 0.26}" ry="${r * 0.53}" fill="#232b3d" opacity="0.9" transform="rotate(60 ${cx} ${cy})"/>
+        <ellipse cx="${cx}" cy="${cy - r * 0.53}" rx="${r * 0.26}" ry="${r * 0.53}" fill="#232b3d" opacity="0.9" transform="rotate(120 ${cx} ${cy})"/>
+      </g>
+      <circle cx="${cx}" cy="${cy}" r="${r * 0.26}" fill="#2b3346" stroke="rgba(255,255,255,0.16)"/>
+      <circle cx="${cx}" cy="${cy}" r="${r - 2}" fill="none" stroke="${accent}" stroke-width="2" opacity="0.8"/>`;
+  }).join('');
+  const label = `${fanCount}F · ${height}MM`;
   return `
     <g>
-      <rect x="104" y="44" width="74" height="98" rx="4" fill="#111725" stroke="rgba(255,255,255,0.12)"/>
-      ${fins}
+      <rect x="104" y="${towerTop}" width="74" height="${towerH}" rx="4" fill="#111725" stroke="rgba(255,255,255,0.12)"/>
+      ${finRows}
       <path d="M104 142h74" stroke="rgba(255,255,255,0.15)"/>
       <path d="M124 142v12M158 142v12" stroke="#c7cfdd" stroke-width="4" stroke-linecap="round"/>
       <rect x="112" y="154" width="58" height="8" rx="3" fill="url(#metal)" stroke="rgba(255,255,255,0.14)"/>
-      <circle cx="200" cy="94" r="34" fill="#0a0d15" stroke="rgba(255,255,255,0.1)"/>
-      <g>
-        <ellipse cx="200" cy="76" rx="9" ry="18" fill="#232b3d" opacity="0.9"/>
-        <ellipse cx="200" cy="76" rx="9" ry="18" fill="#232b3d" opacity="0.9" transform="rotate(60 200 94)"/>
-        <ellipse cx="200" cy="76" rx="9" ry="18" fill="#232b3d" opacity="0.9" transform="rotate(120 200 94)"/>
-      </g>
-      <circle cx="200" cy="94" r="9" fill="#2b3346" stroke="rgba(255,255,255,0.16)"/>
-      <circle cx="200" cy="94" r="32" fill="none" stroke="${accent}" stroke-width="2" opacity="0.8"/>
+      ${fans}
     </g>
-    <text x="160" y="186" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9" letter-spacing="2.5" fill="${accent}" opacity="0.8">AIR COOLING</text>
+    <text x="160" y="186" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.5" letter-spacing="1.6" fill="${accent}" opacity="0.85">${escapeHtml(label)}</text>
   `;
 }
 
@@ -486,10 +534,10 @@ function fanArt(accent, item) {
   const radius = size >= 140 ? 64 : size >= 120 ? 58 : size >= 90 ? 50 : 44;
   return `
     <g>
-      ${fanFace(160, 98, radius, accent, 0.9)}
+      ${fanFace(160, 98, radius, accent, 0.9, item)}
       <circle cx="160" cy="98" r="${radius + 8}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-dasharray="4 6"/>
     </g>
-    <text x="160" y="182" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="9" letter-spacing="2.5" fill="${accent}" opacity="0.8">CASE FAN</text>
+    <text x="160" y="182" text-anchor="middle" font-family="'JetBrains Mono', monospace" font-size="8.5" letter-spacing="1.6" fill="${accent}" opacity="0.85">${escapeHtml(`${size}MM · ${Number(item?.specs?.airflow) || 0} CFM`)}</text>
   `;
 }
 
@@ -548,8 +596,8 @@ export function productArt(item, options = {}) {
   const accentDark = shade(accent, -0.5);
   const category = item?.category || 'case';
   let inner = '';
-  if (category === 'cpu') inner = cpuArt(accent);
-  else if (category === 'motherboard') inner = motherboardArt(accent);
+  if (category === 'cpu') inner = cpuArt(accent, item);
+  else if (category === 'motherboard') inner = motherboardArt(accent, item);
   else if (category === 'gpu') inner = gpuArt(accent, item);
   else if (category === 'ram') inner = ramArt(accent, Boolean(item?.specs?.rgb), item);
   else if (category === 'storage') inner = storageArt(accent, item);

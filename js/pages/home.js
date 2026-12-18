@@ -118,7 +118,7 @@ export function render(root) {
           <h2>Pick how you want to build</h2>
           <p class="home-section-sub">Free build is the open workshop. Career gives you customers and budgets. Learn teaches the parts first, with assessments that must be answered correctly.</p>
         </div>
-        <div class="mode-grid">${modeCardsHTML()}</div>
+        <div class="mode-grid">${modeCardsHTML('home')}</div>
       </section>
 
       <section class="home-section">
