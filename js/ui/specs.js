@@ -42,6 +42,8 @@ export const SPEC_SCHEMA = {
     { label: 'Power connectors', value: (s) => s.powerConnectors },
     { label: 'Boost clock', value: (s) => `${s.boostClock} MHz` },
     { label: 'Display outputs', value: (s) => s.ports },
+    { label: 'Cooler fans', value: (s) => (Number.isFinite(Number(s.coolerFans)) ? `${s.coolerFans} fans` : null), optional: true },
+    { label: 'Board partner', value: (s) => s.boardPartner, optional: true },
   ],
   ram: [
     { label: 'Memory type', value: (s) => s.type },
@@ -127,7 +129,8 @@ const PHYSICAL_ROWS = [
 export function specRows(item) {
   if (!item) return [];
   const schema = [...(SPEC_SCHEMA[item.category] || []), ...PHYSICAL_ROWS];
-  return schema.map((row) => {
+  const rows = [];
+  for (const row of schema) {
     let value;
     try {
       value = row.value(item.specs || {});
@@ -135,8 +138,13 @@ export function specRows(item) {
       value = null;
     }
     const display = orUnknown(value);
-    return { label: row.label, value: display, missing: display === 'Not listed' };
-  });
+    const missing = display === 'Not listed';
+    /* An optional row is a bonus fact, not a required spec: leave it off the
+       sheet entirely rather than printing a row that only says "Not listed". */
+    if (missing && row.optional) continue;
+    rows.push({ label: row.label, value: display, missing });
+  }
+  return rows;
 }
 
 export function keySpecs(item) {

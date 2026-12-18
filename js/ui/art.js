@@ -87,7 +87,7 @@ function fanFace(cx, cy, radius, accent, ringOpacity = 0.9, item = null) {
     return `<ellipse cx="${cx}" cy="${cy - radius * 0.52}" rx="${radius * 0.26}" ry="${radius * 0.46}" fill="${rgb ? shade(accent, -0.35) : '#1c2333'}" stroke="rgba(255,255,255,0.06)" transform="rotate(${rotation} ${cx} ${cy})"/>`;
   }).join('');
   return `
-    <circle cx="${cx}" cy="${cy}" r="${radius}" fill="#0a0d15" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
+    <circle data-fan="1" cx="${cx}" cy="${cy}" r="${radius}" fill="#0a0d15" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <g opacity="0.95">${blades}</g>
     <circle cx="${cx}" cy="${cy}" r="${radius * 0.22}" fill="#2b3346" stroke="rgba(255,255,255,0.16)"/>
     <circle cx="${cx}" cy="${cy}" r="${radius * 0.94}" fill="none" stroke="${accent}" stroke-width="2" opacity="${ringOpacity}"/>
@@ -181,7 +181,12 @@ function motherboardArt(accent, item) {
 
 function gpuArt(accent, item) {
   const name = String(item?.name || '');
-  const fanCount = /4090|4080|5090|5080|3090|3080|7900|4070|7800|7700/i.test(name) ? 3 : 2;
+  /* Use the cooler's real fan count when the catalogue lists it; the name test
+     is only a fallback, because a name says the tier, not the cooler. */
+  const stated = Number(item?.specs?.coolerFans);
+  const fanCount = Number.isFinite(stated) && stated > 0
+    ? Math.min(3, Math.round(stated))
+    : /4090|4080|5090|5080|3090|3080|7900|4070|7800|7700/i.test(name) ? 3 : 2;
   const step = 252 / fanCount;
   const fans = Array.from({ length: fanCount }, (_, index) => fanFace(34 + step * (index + 0.5), 106, fanCount >= 3 ? 27 : 32, accent)).join('');
   return `
