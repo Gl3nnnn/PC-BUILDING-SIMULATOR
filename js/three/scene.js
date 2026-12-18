@@ -5,6 +5,7 @@ import { createSurfaceKit } from './rig/surfaces.js';
 import { createRigControls } from './rig/camera.js';
 import { buildGLB } from './rig/export-glb.js';
 import { createFanKit } from './rig/fan.js';
+import { buildCable, sleeveMaterial } from './rig/cable.js';
 import { getSettings } from '../core/settings.js';
 import { GLASS_TINTS } from './rig/parts/case.js';
 import {
@@ -569,27 +570,23 @@ export function createPCScene(container, options = {}) {
     );
   }
 
-  function addCable(parent, points, radius, color) {
-    const control = points.map((point) => clampCablePoint(new THREE.Vector3(point[0], point[1], point[2])));
-    const curve = new THREE.CatmullRomCurve3(control);
-    // Sample the curve once and pull every sample back inside the shell; a
-    // spline that dips through the side panel is what made cables look broken.
-    const samples = curve.getPoints(48).map(clampCablePoint);
-    const safeCurve = new THREE.CatmullRomCurve3(samples);
-    const safeRadius = Math.min(radius, 0.0085);
-    const geometry = new THREE.TubeGeometry(safeCurve, 48, safeRadius, 8, false);
-    // Matte and dark: a shiny cable picked up the studio light and read as a
-    // pale metal rod instead of wire sleeving.
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+  /**
+   * Draw one cable into `parent`.
+   *
+   * The sleeve and its connectors are built by the cable module, which keeps
+   * the braid, the plug shape and the clamping in one testable place.
+   */
+  function addCable(parent, points, radius, color, sharedMaterial = null) {
+    const control = points.map((point) => new THREE.Vector3(point[0], point[1], point[2]));
+    const { group, sleeve } = buildCable({
+      control,
+      radius,
       color,
-      roughness: 0.88,
-      metalness: 0.05,
-      envMapIntensity: 0.3,
-    }));
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
+      clamp: clampCablePoint,
+      sharedMaterial,
+    });
+    parent.add(group);
+    return { group, sleeve };
   }
 
   /* --- cable ports -------------------------------------------------------- */
@@ -723,27 +720,16 @@ export function createPCScene(container, options = {}) {
       else if (child.material && !child.material.userData?.shared) child.material.dispose();
     }
     if (!connectedIds.length) return;
-    const sleeve = new THREE.MeshStandardMaterial({ color: 0x14181f, roughness: 0.9, metalness: 0.04, envMapIntensity: 0.25 });
+    // One braided sleeve for the whole set: a sleeve per cable meant a new
+    // weave texture on every redraw.
+    const sleeve = sleeveMaterial(0x14181f);
     sleeve.userData.shared = true;
     for (const id of connectedIds) {
       const kind = CABLE_ENDS[id];
       if (!kind) continue;
       const route = cableRoute(kind.from, kind.to);
       if (!route) continue;
-      const mesh = addCable(cableGroup, route, 0.0075, 0x14181f);
-      mesh.material.dispose();
-      mesh.material = sleeve;
-      // Plugs: a small block on each end so the cable meets a real connector
-      // rather than dissolving into the socket.
-      for (const end of [route[0], route[route.length - 1]]) {
-        const plug = new THREE.Mesh(
-          new THREE.BoxGeometry(0.022, 0.03, 0.026),
-          new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.75, metalness: 0.15 }),
-        );
-        plug.position.set(end[0], end[1], end[2]);
-        plug.castShadow = true;
-        cableGroup.add(plug);
-      }
+      addCable(cableGroup, route, 0.0075, 0x14181f, sleeve);
     }
   }
 
