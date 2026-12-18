@@ -24,7 +24,12 @@ export function ramCapacity(build) {
 }
 
 export function storageCapacity(build) {
-  return getItems(build, 'storage').reduce((sum, drive) => sum + (Number(drive.specs.capacity) || 0), 0);
+  // Drives carry `capacityGB` (memory kits carry `capacity`), so read both -
+  // the wrong field silently made every storage requirement fail.
+  return getItems(build, 'storage').reduce((sum, drive) => {
+    const specs = drive?.specs || {};
+    return sum + (Number(specs.capacityGB) || Number(specs.capacity) || 0);
+  }, 0);
 }
 
 export function hasRgb(build) {
