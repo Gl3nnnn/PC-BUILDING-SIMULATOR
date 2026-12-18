@@ -14,6 +14,8 @@
     "prices:sample": "node scripts/generate-prices.mjs",
     "precache": "node scripts/build-precache.mjs",
     "precache:check": "node scripts/build-precache.mjs --check",
+    "check:live": "node scripts/check-live.mjs",
+    "check:live:full": "node scripts/check-live.mjs --full",
     "check": "npm run validate && npm run check:prices && npm run precache:check && npm run check:pages && npm run check:exports && npm test"
   }
 }
