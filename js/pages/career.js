@@ -11,7 +11,7 @@ import { broadcastLanguage, initialiseLanguage, onLanguage, setSetting, getSetti
 import { sfx } from '../core/audio.js';
 import { escapeHtml } from '../core/format.js';
 import { icon } from '../ui/icons.js';
-import { pageHeader, progressBar } from '../ui/common.js';
+import { pageHeader, progressBar, emptyState } from '../ui/common.js';
 import { toast } from '../ui/toast.js';
 import { openWorkbench } from '../ui/workbench.js';
 import { openTutorial } from '../ui/tutorial.js';
@@ -162,7 +162,11 @@ function renderPage(root, redraw) {
           <span>${icon('shield', 13)} Customers pay more as your reputation grows</span>
         </div>
         <div class="job-grid">
-          ${JOBS.map((job) => jobCard(job, { level: levelInfo.level, active, completed: completed[job.id], poster: true })).join('')}
+          ${JOBS.length ? JOBS.map((job) => jobCard(job, { level: levelInfo.level, active, completed: completed[job.id], poster: true })).join('') : emptyState({
+            iconName: 'wrench',
+            title: 'No jobs available',
+            text: 'The job board could not be read. Reload the page to see today’s work.',
+          })}
         </div>
       </section>
 

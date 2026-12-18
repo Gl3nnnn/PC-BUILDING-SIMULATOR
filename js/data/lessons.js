@@ -307,7 +307,7 @@ export const LESSONS = [
     title: 'Airflow: pressure and direction',
     blurb: 'Which way every fan should blow, and why two intake fans beat one exhaust.',
     minutes: 5,
-    icon: 'wind',
+    icon: 'fan',
     partIds: ['fans-arctic-p12-3', 'case-corsair-4000d'],
     steps: [
       {
@@ -362,7 +362,7 @@ export const LESSONS = [
     title: 'Undervolting: cool it without slowing it',
     blurb: 'Lower voltage, same clocks, less heat and less noise. The free performance trick.',
     minutes: 6,
-    icon: 'battery',
+    icon: 'bolt',
     partIds: ['cpu-r7-7800x3d', 'cooler-thermalright-pa120'],
     steps: [
       {
@@ -417,7 +417,7 @@ export const LESSONS = [
     title: 'BIOS: what it does and when to update',
     blurb: 'The firmware that starts the board, and the one case where updating it is required.',
     minutes: 5,
-    icon: 'settings',
+    icon: 'panel',
     partIds: ['mb-msi-b650-tomahawk', 'cpu-r7-7800x3d'],
     steps: [
       {
@@ -457,6 +457,171 @@ export const LESSONS = [
         options: ['Using a USB stick', 'Losing power while it flashes', 'Opening the case', 'Fitting a fan'],
         answer: 1,
         why: 'A half-written firmware leaves the board unable to start, which is why many have a recovery button.',
+      },
+    ],
+  },
+  {
+    id: 'psu-sizing',
+    order: 10,
+    title: 'Size the power supply',
+    blurb: 'Work out the wattage a build needs and read an 80 PLUS rating honestly.',
+    minutes: 6,
+    icon: 'psu',
+    partIds: ['psu-corsair-rm850e', 'psu-seasonic-gx650'],
+    steps: [
+      {
+        title: 'Add up what the parts draw',
+        text: 'Every part has a power figure in watts. The ones that matter are the graphics card, then the processor, then everything else: drives, fans, memory and board usually add under a hundred watts together. A mid-range card and a six-core chip land near 400 watts.',
+      },
+      {
+        title: 'Leave headroom, do not double it',
+        text: 'A supply runs most efficiently and quietest in the middle of its range. Add about a third on top of your total: a 400-watt build is comfortable on a 550 to 650-watt unit. A supply twice the size is not safer, it is just heavier and pricier.',
+      },
+      {
+        title: 'Watch the short, sharp spikes',
+        text: 'Modern graphics cards pull brief spikes far above their average. A supply that is barely big enough trips its own protection and the PC restarts under load, often exactly when a game reaches a heavy scene.',
+      },
+      {
+        title: 'Read the 80 PLUS badge properly',
+        text: 'Bronze, Gold and Platinum describe efficiency, meaning how much wall power is wasted as heat. They say nothing about build quality or whether the unit can deliver its label. A Gold unit from an unknown brand is not better than a Bronze from a known one.',
+      },
+      {
+        title: 'Check the connectors before the wattage',
+        text: 'A card needing two eight-pin connectors will not run from a unit that has one. Count the connectors your card and board need, and prefer a unit with a native cable rather than a splitter.',
+      },
+      {
+        title: 'What the app checks for you',
+        text: 'The performance page estimates a peak draw for the whole build and flags a supply that is too small. The number it reports is the average, so treat it as a floor rather than a target.',
+      },
+    ],
+    quiz: [
+      {
+        q: 'A build draws about 400 watts at peak. Which supply fits best?',
+        options: ['350 W', '550–650 W', '1,200 W', 'As small as possible'],
+        answer: 1,
+        why: 'A third of headroom covers the spikes and keeps the unit in its efficient middle. Too small restarts under load; far too large costs more for nothing.',
+      },
+      {
+        q: 'An 80 PLUS Gold badge tells you what?',
+        options: ['The unit is high quality', 'How efficiently it converts wall power', 'The exact wattage it delivers', 'How long the warranty lasts'],
+        answer: 1,
+        why: 'The badge measures efficiency only. Build quality and whether the label is honest are separate questions.',
+      },
+      {
+        q: 'A new card needs two eight-pin connectors and your supply has one. What now?',
+        options: ['Use a splitter', 'Choose a supply with the right connectors', 'Run it anyway', 'Remove the second fan'],
+        answer: 1,
+        why: 'Splitting one cable across two sockets overloads that cable. The correct answer is a unit with two real connectors.',
+      },
+    ],
+  },
+  {
+    id: 'throttling',
+    order: 11,
+    title: 'Why a fast part runs slow',
+    blurb: 'Spot thermal throttling, power limits and the cooler that is quietly holding you back.',
+    minutes: 6,
+    icon: 'cooler',
+    partIds: ['cpu-r7-9800x3d', 'cooler-thermalright-pa120'],
+    steps: [
+      {
+        title: 'Two different limits',
+        text: 'A chip slows itself for two reasons: it is too hot, or it is drawing more power than the board allows. The first is a cooling problem, the second is a setting. They look identical from the outside because both end in lower frames.',
+      },
+      {
+        title: 'How throttling feels',
+        text: 'Frames start high and sag after a minute. A benchmark score is lower one run than the next. Fans ramp up and stay loud. None of these are crashes, which is why people blame the game instead of the cooler.',
+      },
+      {
+        title: 'Temperature, not noise, is the clue',
+        text: 'Watch the temperature under a long load. A chip sitting near its limit and still losing speed is being held by heat. A chip that is comfortably cool but slow is being held by a power or clock setting instead.',
+      },
+      {
+        title: 'The usual culprits',
+        text: 'A cooler rated for less heat than the chip produces, paste applied years ago and dried out, a case with no airflow path, or a tower cooler fitted backwards so it pushes air into the exhaust fan.',
+      },
+      {
+        title: 'Fix the airflow before buying a cooler',
+        text: 'Air must enter at the front and leave at the back or top. Blocked intake, a solid front panel or cables bundled across the fans cost more cooling than a slightly smaller cooler. Check that path first.',
+      },
+      {
+        title: 'What the app shows',
+        text: 'The performance page estimates a temperature for the chosen processor and cooler and warns when the cooler is under-sized. That warning is the same judgement a throttled machine makes in real life.',
+      },
+    ],
+    quiz: [
+      {
+        q: 'Frames start high then sag after a minute of play. Most likely cause?',
+        options: ['The drive is full', 'The chip is being throttled by heat or power', 'The monitor is too slow', 'The memory is too fast'],
+        answer: 1,
+        why: 'A part that starts fast and slows once heat builds is throttling. A storage or display problem does not behave that way.',
+      },
+      {
+        q: 'The chip stays cool but still runs slower than expected. What is it?',
+        options: ['A thermal limit', 'A power or clock limit', 'A broken fan', 'A missing driver'],
+        answer: 1,
+        why: 'Comfortable temperatures rule out heat. What is left is the power or clock setting the board enforces.',
+      },
+      {
+        q: 'Cheapest first fix for a hot case?',
+        options: ['Buy a bigger cooler', 'Fix the airflow path in and out', 'Lower the room temperature', 'Add more storage'],
+        answer: 1,
+        why: 'A cooler can only work with the air it is given. Blocked intake or exhaust wastes any cooler you buy.',
+      },
+    ],
+  },
+  {
+    id: 'storage-layout',
+    order: 12,
+    title: 'Storage: speed, space and safety',
+    blurb: 'Choose the right drive for each job and know what RAID really protects.',
+    minutes: 6,
+    icon: 'storage',
+    partIds: ['ssd-samsung-980-1tb', 'hdd-seagate-2tb'],
+    steps: [
+      {
+        title: 'Three kinds of drive',
+        text: 'An NVMe drive plugs straight into the board and is the fastest. A SATA SSD uses a cable and is quick enough for most work. A hard drive spins a disk, is much slower, and is the cheapest per gigabyte.',
+      },
+      {
+        title: 'Put the system where speed shows',
+        text: 'Windows, the browser and the games you play most belong on the NVMe. A drive that is fast only helps what runs from it, so a fast drive full of photos is wasted money.',
+      },
+      {
+        title: 'Keep bulk elsewhere',
+        text: 'Photos, video and archives do not need speed, they need space. A large hard drive or a cheaper SATA SSD holds them at a fraction of the cost per gigabyte.',
+      },
+      {
+        title: 'RAID is not a backup',
+        text: 'Mirroring two drives (RAID 1) keeps working when one fails, which protects uptime, not your data. A deleted file is deleted on both drives at once, and a power surge or ransomware reaches both. Only a copy on another device is a backup.',
+      },
+      {
+        title: 'Do not fill it to the top',
+        text: 'SSDs slow down sharply when nearly full, because the drive needs free space to reorganise itself. Leaving about a fifth free keeps writes fast and the drive healthy.',
+      },
+      {
+        title: 'Watch the drive health',
+        text: 'SSDs report how much of their write life is used up, and hard drives report reallocated sectors. A drive that starts reporting errors is telling you to copy your data now, not later.',
+      },
+    ],
+    quiz: [
+      {
+        q: 'What does RAID 1 protect against?',
+        options: ['A deleted file', 'A single drive failing', 'Ransomware', 'A power cut'],
+        answer: 1,
+        why: 'Mirroring survives one drive dying. Deletions, encryption and surges hit both copies at once.',
+      },
+      {
+        q: 'Which drive should hold the operating system and main games?',
+        options: ['The cheapest hard drive', 'The fastest NVMe drive', 'An external USB drive', 'Whichever is largest'],
+        answer: 1,
+        why: 'System and game load times come from the drive they sit on, so the fastest drive earns its place there.',
+      },
+      {
+        q: 'Why does a nearly full SSD slow down?',
+        options: ['It overheats', 'It needs free space to reorganise writes', 'The cable is too short', 'The fans stop'],
+        answer: 1,
+        why: 'Free space is working room for the drive. Leaving about a fifth empty keeps write speed up.',
       },
     ],
   },

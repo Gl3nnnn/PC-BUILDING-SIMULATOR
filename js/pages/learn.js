@@ -148,7 +148,7 @@ function lessonPanelHTML(lesson) {
       <div class="learn-empty">
         ${icon('bookmark', 30)}
         <h2>Pick a lesson</h2>
-        <p>Six lessons take you from naming the parts to fixing a PC with no display. Each one ends with a short assessment.</p>
+        <p>${LESSONS.length} lessons take you from naming the parts to sizing a power supply and diagnosing a slow machine. Each one ends with a short assessment.</p>
       </div>
     `;
   }
@@ -199,7 +199,11 @@ export function render(root) {
         <section class="learn-grid">
           <div class="learn-list">
             <h2>Lessons</h2>
-            ${lessonListHTML(state.lessonId)}
+            ${LESSONS.length ? lessonListHTML(state.lessonId) : emptyState({
+              iconName: 'bookmark',
+              title: 'No lessons loaded',
+              text: 'The course file could not be read. Reload the page to try again.',
+            })}
           </div>
           <div class="learn-stage">
             ${lessonPanelHTML(lesson)}
