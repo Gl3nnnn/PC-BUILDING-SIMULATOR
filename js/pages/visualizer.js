@@ -1,6 +1,7 @@
 import { CATEGORIES } from '../data/hardware.js';
 import { store, on } from '../core/store.js';
 import { buildPowerDraw, buildTotal, getItems, selectedCount } from '../core/build.js';
+import { explodeLabel, isExploded, nextExplodeMode } from '../three/rig/explode.js';
 import { evaluateBuild, getCompatibilitySummary } from '../core/compat.js';
 import { getPriceSourceLabel } from '../core/prices.js';
 import { escapeHtml, peso, downloadFile, safeFilename } from '../core/format.js';
@@ -116,7 +117,7 @@ export function render(root) {
               </div>
               <div class="viz-toolgroup" role="group" aria-label="Scene options">
                 <button class="viz-tool" type="button" data-viz="explode" aria-pressed="false" title="Separate the case panels">
-                  ${icon('panel', 15)}<span>Explode</span>
+                  ${icon('panel', 15)}<span data-explode-label>Explode</span>
                 </button>
                 <button class="viz-tool" type="button" data-viz="measure" aria-pressed="false" title="Show catalog dimension markers">
                   ${icon('ruler', 15)}<span>Measure</span>
@@ -204,7 +205,7 @@ export function render(root) {
 
   let sceneApi = null;
   let disposed = false;
-  const controls = { autoRotate: true, rgb: true, exploded: false, measure: false, angle: 'side', fullscreen: false, photo: false, stats: false };
+  const controls = { autoRotate: true, rgb: true, exploded: 'off', measure: false, angle: 'side', fullscreen: false, photo: false, stats: false };
 
   function showFallback(message, detail = '') {
     const fallbackArt = getItems(store.getCurrent(), 'case')[0];
@@ -423,8 +424,16 @@ export function render(root) {
     rotateButton.setAttribute('aria-pressed', String(controls.autoRotate));
     rgbButton.classList.toggle('is-active', controls.rgb);
     rgbButton.setAttribute('aria-pressed', String(controls.rgb));
-    explodeButton.classList.toggle('is-active', controls.exploded);
-    explodeButton.setAttribute('aria-pressed', String(controls.exploded));
+    explodeButton.classList.toggle('is-active', isExploded(controls.exploded));
+    explodeButton.setAttribute('aria-pressed', String(isExploded(controls.exploded)));
+    // The button says what it will do next, and its title says what is out now:
+    // a single word for a switch that now cycles through six states.
+    const explodeText = explodeButton.querySelector('[data-explode-label]');
+    const label = explodeLabel(controls.exploded);
+    if (explodeText) explodeText.textContent = label || 'Explode';
+    explodeButton.title = label
+      ? `${label} is separated. Press for the next view.`
+      : 'Separate the case panels, then cooling, cards and power one group at a time';
     measureButton.classList.toggle('is-active', controls.measure);
     measureButton.setAttribute('aria-pressed', String(controls.measure));
     fullscreenButton.classList.toggle('is-active', controls.fullscreen);
@@ -520,7 +529,7 @@ export function render(root) {
       controls.rgb = !controls.rgb;
       updateControls();
     } else if (action === 'explode') {
-      controls.exploded = !controls.exploded;
+      controls.exploded = nextExplodeMode(controls.exploded);
       updateControls();
     } else if (action === 'measure') {
       controls.measure = !controls.measure;

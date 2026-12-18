@@ -6,6 +6,7 @@ import { createRigControls } from './rig/camera.js';
 import { buildGLB } from './rig/export-glb.js';
 import { createFanKit } from './rig/fan.js';
 import { buildCable, sleeveMaterial } from './rig/cable.js';
+import { EXPLODE_KEYS, categoryTravel, explodeTargets, groupForCategory, isExploded } from './rig/explode.js';
 import { getSettings } from '../core/settings.js';
 import { GLASS_TINTS } from './rig/parts/case.js';
 import {
@@ -148,13 +149,19 @@ export function createPCScene(container, options = {}) {
     // Panel attachment lives on the scene: taking a side off is something you
     // do on the bench, not part of the saved build.
     panels: { left: true, right: true, top: true },
-    explodeT: 0,
+    // One eased factor per group, so each can travel independently.
+    explodeT: { panels: 0, cooling: 0, cards: 0, power: 0 },
+    explodeGroups: { panels: false, cooling: false, cards: false, power: false },
     dragging: false,
     lastInteraction: 0,
     disposed: false,
     accent: new THREE.Color(0x2f81f7),
   };
   const explodeParts = [];
+  // Parts (not panels) that separate by category. Kept apart from explodeParts
+  // because a panel offset is fixed at build time, while a part's group and
+  // travel are worked out when it is tagged.
+  const partExplodeParts = [];
   const fanRotors = [];
   const ownedTextures = [];
   // Every group that holds built geometry, so dispose can empty them all.
@@ -798,8 +805,30 @@ export function createPCScene(container, options = {}) {
     // Panels now live inside their own group, so the offset is carried on the
     // group instead of the mesh.
     const target = Object.values(panelNodes).includes(mesh.parent) ? mesh.parent : mesh;
-    explodeParts.push({ mesh: target, base: target.position.clone(), offset, owner: target });
+    explodeParts.push({
+      mesh: target,
+      base: target.position.clone(),
+      offset,
+      owner: target,
+      group: 'panels',
+    });
     return mesh;
+  }
+
+  /**
+   * Register every part of one category so it separates with its own group.
+   * Travel is worked out from the real case size, so a full tower moves the same
+   * visual distance as a small one.
+   */
+  function registerPartExplode(category, from) {
+    const group = groupForCategory(category);
+    if (!group) return;
+    const travel = categoryTravel(category);
+    const offset = new THREE.Vector3(travel.x * CASE_W, travel.y * CASE_H, travel.z * CASE_D);
+    for (let index = from; index < partsGroup.children.length; index += 1) {
+      const node = partsGroup.children[index];
+      partExplodeParts.push({ node, base: node.position.clone(), offset: offset.clone(), group });
+    }
   }
 
   /* --- case --------------------------------------------------------------- */
@@ -826,11 +855,14 @@ export function createPCScene(container, options = {}) {
 
   // Parts are tagged with the catalogue id of the component in that bay, so a
   // click in the scene can name the exact part being inspected.
-  function tagFrom(group, from, partId) {
+  function tagFrom(group, from, partId, category) {
     if (!partId) return;
     for (let index = from; index < group.children.length; index += 1) {
       group.children[index].userData.partId = partId;
     }
+    // Only parts registered here, never the case panels: those have their own
+    // fixed offsets and must not move twice.
+    if (group === partsGroup && category) registerPartExplode(category, from);
   }
 
   // Models live in rig/parts/*, one module per part family. Each receives the
@@ -876,6 +908,10 @@ export function createPCScene(container, options = {}) {
     panelNodes.top = null;
     clearGroup(caseGroup);
     clearGroup(partsGroup);
+    // Part explode entries point at nodes that were just destroyed, so they are
+    // rebuilt with the rig rather than kept.
+    partExplodeParts.length = 0;
+    explodeParts.length = 0;
     clearGroup(measureGroup);
     rgbMaterials.length = 0;
     fanRotors.length = 0;
@@ -891,22 +927,22 @@ export function createPCScene(container, options = {}) {
     buildCase(pcCase);
     tagFrom(caseGroup, 0, pcCase?.id);
     buildMotherboard(build);
-    tagFrom(partsGroup, 0, board?.id);
+    tagFrom(partsGroup, 0, board?.id, 'motherboard');
     const afterBoard = partsGroup.children.length;
     buildCpuAndCooler(build);
-    tagFrom(partsGroup, afterBoard, (cooler || cpu)?.id);
+    tagFrom(partsGroup, afterBoard, (cooler || cpu)?.id, cooler ? 'cooler' : 'cpu');
     const afterCooler = partsGroup.children.length;
     buildMemory(build);
-    tagFrom(partsGroup, afterCooler, ram?.id);
+    tagFrom(partsGroup, afterCooler, ram?.id, 'ram');
     const afterRam = partsGroup.children.length;
     buildGpu(build);
-    tagFrom(partsGroup, afterRam, gpu?.id);
+    tagFrom(partsGroup, afterRam, gpu?.id, 'gpu');
     const afterGpu = partsGroup.children.length;
     buildPsuAndStorage(build);
-    tagFrom(partsGroup, afterGpu, psu?.id);
+    tagFrom(partsGroup, afterGpu, psu?.id, 'psu');
     const afterPsu = partsGroup.children.length;
     buildFans(build);
-    tagFrom(partsGroup, afterPsu, fanKit?.id);
+    tagFrom(partsGroup, afterPsu, fanKit?.id, 'fans');
     measureGroup.visible = state.measure;
     applyPanelState();
   }
@@ -997,9 +1033,21 @@ export function createPCScene(container, options = {}) {
     for (const entry of fanRotors) {
       entry.rotor.rotation.z -= 0.012 * entry.speed;
     }
-    state.explodeT += ((state.exploded ? 1 : 0) - state.explodeT) * 0.08;
+    // Explode is now per group: panels, cooling, cards and power each travel on
+    // their own, so you can lift the cooling out of the way without the side
+    // panel flying off and hiding the very parts you wanted to see. Each group's
+    // factor eases toward its target so a switch slides rather than jumps.
+    for (const key of EXPLODE_KEYS) {
+      const target = state.explodeGroups[key] ? 1 : 0;
+      state.explodeT[key] += (target - state.explodeT[key]) * 0.08;
+    }
     for (const entry of explodeParts) {
-      entry.mesh.position.copy(entry.base).addScaledVector(entry.offset, state.explodeT);
+      const amount = state.explodeT[entry.group] || 0;
+      entry.mesh.position.copy(entry.base).addScaledVector(entry.offset, amount);
+    }
+    for (const entry of partExplodeParts) {
+      const amount = state.explodeT[entry.group] || 0;
+      entry.node.position.copy(entry.base).addScaledVector(entry.offset, amount);
     }
     // A panel taken off in the workshop slides clear of the rig and leans
     // against the bench beside it, so it reads as a panel set aside rather than
@@ -1171,7 +1219,13 @@ export function createPCScene(container, options = {}) {
       };
     },
     setExploded(enabled) {
-      state.exploded = Boolean(enabled);
+      // Still accepts true/false so an old caller keeps working: `true` means
+      // everything apart, which is what the one switch used to do.
+      const mode = enabled === true ? 'all' : enabled;
+      const targets = explodeTargets(mode);
+      for (const key of EXPLODE_KEYS) state.explodeGroups[key] = Boolean(targets[key]);
+      state.exploded = isExploded(mode);
+      state.explodeMode = isExploded(mode) ? mode : 'off';
     },
     setMeasure(enabled) {
       state.measure = Boolean(enabled);
