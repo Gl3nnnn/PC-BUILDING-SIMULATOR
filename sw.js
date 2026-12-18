@@ -8,7 +8,7 @@
 //
 // Format: pcbs-v<count>-<hash>, where count is the number of cached entries and
 // hash is a 32-bit checksum of every entry's path and contents.
-const VERSION = 'pcbs-v116-d5abd711';
+const VERSION = 'pcbs-v117-704235fc';
 
 // The whole app is static, so the cache list is explicit. Every entry is a
 // path relative to this file, which keeps it correct when the site is served
@@ -114,6 +114,7 @@ const CORE = [
   './js/three/rig/surfaces.js',
   './js/three/scene.js',
   './js/ui/art.js',
+  './js/ui/baydrop.js',
   './js/ui/command.js',
   './js/ui/common.js',
   './js/ui/compare.js',

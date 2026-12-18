@@ -7,6 +7,7 @@ import { icon } from '../ui/icons.js';
 import { statusBadge } from '../ui/summary.js';
 import { pageHeader } from '../ui/common.js';
 import { toast } from '../ui/toast.js';
+import { bayAtPoint, haloSize } from '../ui/baydrop.js';
 import { sfx } from '../core/audio.js';
 import { createPCScene } from '../three/scene.js';
 import { assemblyState, canInstall } from '../core/assembly.js';
@@ -503,21 +504,13 @@ export function render(root) {
   function bayUnderPointer(event) {
     if (!sceneApi || typeof sceneApi.bayScreenPositions !== 'function') return null;
     const box = canvasBox.getBoundingClientRect();
-    const x = event.clientX - box.left;
-    const y = event.clientY - box.top;
-    let best = null;
-    let bestGap = Infinity;
-    for (const bay of sceneApi.bayScreenPositions()) {
-      if (bay.behind) continue;
-      // The glow is what the user aims at, so the ring is given a generous
-      // margin in pixels; a ring a few pixels wide would be unhittable.
-      const gap = Math.hypot(bay.x - x, bay.y - y) - Math.max(48, bay.radius * 900);
-      if (gap < bestGap) {
-        bestGap = gap;
-        best = bay;
-      }
-    }
-    return best && bestGap <= 0 ? best : null;
+    // The rule lives in ui/baydrop.js: skip a bay behind the camera, skip one
+    // the scene has switched off, then take the nearest reachable one.
+    return bayAtPoint(
+      sceneApi.bayScreenPositions(),
+      event.clientX - box.left,
+      event.clientY - box.top,
+    );
   }
 
   /** Draw the drop halo and its label while a part hovers over a bay. */
@@ -535,8 +528,9 @@ export function render(root) {
     bayDrop.classList.toggle('is-bad', !fits);
     bayDrop.style.left = `${bay.x}px`;
     bayDrop.style.top = `${bay.y}px`;
-    bayDrop.style.width = `${Math.max(96, bay.radius * 1500)}px`;
-    bayDrop.style.height = `${Math.max(96, bay.radius * 1500)}px`;
+    const glow = haloSize(bay.radius);
+    bayDrop.style.width = `${glow}px`;
+    bayDrop.style.height = `${glow}px`;
     if (bayDropRing) bayDropRing.style.setProperty('--drop-tint', fits ? '#38bdf8' : '#f59e0b');
     if (bayDropText) {
       // On a good bay the label also names the part's headline numbers, so the

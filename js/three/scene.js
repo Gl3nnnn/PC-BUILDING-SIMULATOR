@@ -531,6 +531,9 @@ export function createPCScene(container, options = {}) {
         y: (-projected.y * 0.5 + 0.5) * height,
         radius: marker.radius,
         behind,
+        // A finished bay's ring is switched off, so the player cannot aim at it.
+        // Reported so the drop rule can skip it instead of letting an invisible
+        // neighbour steal a drop meant for the bay in front of it.
         visible: marker.ring.visible && !behind,
       });
     }
