@@ -308,6 +308,69 @@ test('every catalogue category has a model behind it', () => {
   assert.deepEqual(missing, [], 'a catalogue category has no 3D model');
 });
 
+test('twenty rebuilds do not pile up textures', () => {
+  // A player changes a part, picks another preset, tries another colour: the
+  // whole rig is thrown away and rebuilt each time. If a rebuild keeps even a
+  // few textures alive, twenty of them is a leak the player feels as stutter.
+  //
+  // Textures are counted at creation (the stand-in canvas) and at disposal
+  // (three's own dispose event), so a texture that is built and never released
+  // shows up as a growing live count rather than a silent shrug.
+  const originalDispose = THREE.Texture.prototype.dispose;
+  let disposed = 0;
+  THREE.Texture.prototype.dispose = function patchedDispose(...args) {
+    disposed += 1;
+    return originalDispose.apply(this, args);
+  };
+
+  try {
+    const preset = PRESETS[0];
+    const build = { items: preset.items };
+    const liveAfterEachRound = [];
+
+    for (let round = 0; round < 20; round += 1) {
+      const createdBefore = standInCanvas.created;
+      const disposedBefore = disposed;
+
+      const kit = makeKit();
+      const cases = getItems(build, 'case');
+      if (cases.length) buildCaseModel(kit, cases[0]);
+      buildMotherboardModel(kit, build);
+      buildCoolingModel(kit, build);
+      buildMemoryModel(kit, build);
+      buildGpuModel(kit, build);
+      buildPowerModel(kit, build);
+      buildFansModel(kit, build);
+
+      const createdThisRound = standInCanvas.created - createdBefore;
+      kit.surfaces.disposeCaches();
+      const releasedThisRound = disposed - disposedBefore;
+
+      liveAfterEachRound.push(createdThisRound - releasedThisRound);
+    }
+
+    // Every round must build the same amount of work — if round 20 makes more
+    // textures than round 1, something is accumulating between rebuilds.
+    const first = liveAfterEachRound[0];
+    const spread = Math.max(...liveAfterEachRound) - Math.min(...liveAfterEachRound);
+    assert.equal(
+      spread, 0,
+      `rebuilds disagree on how many textures they keep alive: ${liveAfterEachRound.join(', ')}`,
+    );
+
+    // And after disposing, a round must not leave textures behind: a couple of
+    // stray ones (a canvas made for measuring text, say) are tolerated, a
+    // steady pile is not.
+    const worst = Math.max(...liveAfterEachRound.map(Math.abs));
+    assert.ok(
+      worst <= 4,
+      `a rebuild leaves ${worst} textures alive after disposing (round 1 kept ${first})`,
+    );
+  } finally {
+    THREE.Texture.prototype.dispose = originalDispose;
+  }
+});
+
 test('disposing the caches really releases every texture', () => {
   // A rebuild while playing replaces the whole rig, so the textures behind it
   // have to be released. This drives the real kit through build → dispose →
