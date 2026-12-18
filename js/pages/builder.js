@@ -9,6 +9,7 @@ import { productCard } from '../ui/product.js';
 import { compare } from '../ui/compare.js';
 import { statusBadge, buildRowsHTML, budgetHTML, buildStatsHTML, buildIntelligenceHTML, totalsHTML } from '../ui/summary.js';
 import { emptyState, progressBar } from '../ui/common.js';
+import { nextTabIndex } from '../ui/keyboard.js';
 
 const CATEGORY_HINTS = {
   cpu: 'Match the socket to your motherboard. Faster single-core helps gaming; more cores help streaming and rendering.',
@@ -372,6 +373,19 @@ export function render(root, context = {}) {
     } else if (action === 'scroll-summary') {
       summary.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  });
+
+  // Arrow keys move through the hardware categories the way a tab strip should.
+  // The buttons are real <button>s, so Tab and Enter already work; this adds the
+  // step-and-select behaviour a screen reader announces as a tab list.
+  categoryNav.addEventListener('keydown', (event) => {
+    const tabs = [...categoryNav.querySelectorAll('.category-nav-item')];
+    const next = nextTabIndex(tabs.length, tabs.indexOf(document.activeElement), event.key);
+    if (next === null) return;
+
+    event.preventDefault();
+    tabs[next].focus();
+    setCategory(tabs[next].dataset.category);
   });
 
   page.addEventListener('input', (event) => {
