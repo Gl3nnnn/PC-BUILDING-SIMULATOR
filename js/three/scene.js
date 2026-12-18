@@ -961,6 +961,12 @@ export function createPCScene(container, options = {}) {
       const attached = state.panels[key] !== false;
       const amount = slideToward(node.userData.slide, attached);
       node.userData.slide = amount;
+      // A removed panel used to travel a little further on every frame, for as
+      // long as the page stayed open: its position was added to instead of set.
+      // Starting from a recorded rest position means it settles where it is put
+      // down and stays there.
+      const restBase = node.userData.restBase || (node.userData.restBase = node.position.clone());
+      node.position.copy(restBase);
       const rest = panelRestOffset(key, {
         caseW: CASE_W,
         caseH: CASE_H,
