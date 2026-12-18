@@ -42,6 +42,40 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
+/**
+ * How long any single browser call may take before it is treated as lost.
+ * Chrome can wedge and never answer, and an unanswered promise hangs the whole
+ * script - and the shell waiting on it - with no output at all.
+ */
+const CALL_TIMEOUT_MS = 30000;
+
+/** Reject if the promise has not settled in time, so a stuck call fails loudly. */
+export function withTimeout(promise, ms, label) {
+  let timer;
+
+  const ceiling = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} did not answer within ${ms} ms`)), ms);
+  });
+
+  return Promise.race([promise, ceiling]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Give the whole browser run a ceiling in wall-clock time.
+ * The timer is unref'd, so a run that finishes normally is never held open by
+ * it; it only fires when something else is still pending - exactly the hang.
+ */
+export function startWatchdog(ms = 240000) {
+  const timer = setTimeout(() => {
+    console.error(`Browser check gave up after ${Math.round(ms / 1000)}s with no answer from Chrome.`);
+    process.exit(3);
+  }, ms);
+
+  if (typeof timer.unref === 'function') timer.unref();
+
+  return () => clearTimeout(timer);
+}
+
 /** Route ids straight from the router, so a new page is covered automatically. */
 export async function routeIds() {
   const source = await readFile(path.join(ROOT, 'js/app.js'), 'utf8');
@@ -137,10 +171,14 @@ export function connect(url) {
     const payload = { id, method, params };
     if (sessionId) payload.sessionId = sessionId;
 
-    return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject });
-      socket.send(JSON.stringify(payload));
-    });
+    return withTimeout(
+      new Promise((resolve, reject) => {
+        pending.set(id, { resolve, reject });
+        socket.send(JSON.stringify(payload));
+      }),
+      CALL_TIMEOUT_MS,
+      `browser call ${method}`,
+    );
   }
 
   return { ready, send, events, close: () => socket.close() };
@@ -182,6 +220,9 @@ export async function launch() {
   const chrome = findChrome();
   if (!chrome) throw new Error('No Chrome or Edge found, so the browser test cannot run.');
 
+  // Arm the ceiling before Chrome is started: a browser that never answers
+  // must end the run with a clear reason instead of hanging it.
+  const disarmWatchdog = startWatchdog();
   const profile = await mkdtemp(path.join(tmpdir(), 'pcbs-browser-'));
   const debugPort = await freePort();
   const process = spawn(
@@ -228,6 +269,7 @@ export async function launch() {
   return {
     client,
     async stop() {
+      disarmWatchdog();
       client.close();
       process.kill();
       await rm(profile, { recursive: true, force: true }).catch(() => {});
@@ -425,6 +467,182 @@ export async function click(client, sessionId, selector) {
   await new Promise((done) => setTimeout(done, 220));
 
   return box;
+}
+
+/**
+ * Drag a tray row onto a bay the way a person does, and report the bay it hit.
+ *
+ * HTML drag and drop cannot be driven with mouse events: Chrome only starts a
+ * drag from the user's own gesture. So this builds a real DataTransfer and fires
+ * the four events the page listens for, at real coordinates, and lets the app's
+ * own handlers decide which bay the pointer is over. The target is found by
+ * sweeping the bench and asking the page where its own drop halo lands, so
+ * nothing here needs to know the bay layout.
+ */
+export async function dragPart(
+  client,
+  sessionId,
+  { row, viewport = '#ws-viewport', halo = '#ws-baydrop', wantWrong = false },
+) {
+  const started = await evaluate(
+    client,
+    sessionId,
+    `(() => {
+      const row = document.querySelector(${JSON.stringify(row)});
+      if (!row) return { status: 'no-row' };
+
+      // A row the build is not ready for refuses the drag on purpose.
+      if (row.getAttribute('draggable') !== 'true') return { status: 'not-draggable' };
+
+      row.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const box = row.getBoundingClientRect();
+      const dt = new DataTransfer();
+      dt.setData('text/plain', row.dataset.partId || '');
+      window.__pcbsDrag = dt;
+
+      row.dispatchEvent(new DragEvent('dragstart', {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: dt,
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+      }));
+
+      return {
+        status: row.classList.contains('is-dragging') ? 'dragging' : 'refused',
+        partId: row.dataset.partId || '',
+      };
+    })()`,
+  );
+
+  if (started.status !== 'dragging') {
+    return { status: started.status, partId: started.partId || '' };
+  }
+
+  // Sweep the bench until the page's own halo appears, then use that point.
+  const target = await evaluate(
+    client,
+    sessionId,
+    `(() => {
+      const bench = document.querySelector(${JSON.stringify(viewport)});
+      const canvas = document.querySelector('#ws-canvas') || bench;
+      const dropRing = document.querySelector(${JSON.stringify(halo)});
+      const dt = window.__pcbsDrag;
+      if (!bench || !dropRing || !dt) return null;
+
+      const box = canvas.getBoundingClientRect();
+      const cols = 11;
+      const steps = 9;
+      const wantWrong = ${wantWrong ? 'true' : 'false'};
+      let wrong = null;
+
+      // Sweep the bench and keep the first bay the part fits. A bay that takes
+      // a different part lights up too, so it is remembered only as a fallback:
+      // the wrong-bay message is worth testing on its own.
+      for (let iy = 1; iy < steps; iy += 1) {
+        for (let ix = 1; ix < cols; ix += 1) {
+          const x = box.left + (box.width * ix) / cols;
+          const y = box.top + (box.height * iy) / steps;
+
+          bench.dispatchEvent(new DragEvent('dragover', {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer: dt,
+            clientX: x,
+            clientY: y,
+          }));
+
+          if (!dropRing.classList.contains('is-on')) continue;
+
+          const label = dropRing.querySelector('.ws-baydrop__text');
+          const hit = {
+            x,
+            y,
+            bad: dropRing.classList.contains('is-bad'),
+            label: label ? label.textContent.trim() : '',
+          };
+
+          if (!hit.bad) {
+            if (!wantWrong) return hit;
+            if (!wrong) wrong = hit;
+            continue;
+          }
+
+          // A wrong-bay drop is asked for on purpose, so take the first one.
+          if (wantWrong) return hit;
+          if (!wrong) wrong = hit;
+        }
+      }
+
+      return wrong;
+    })()`,
+  );
+
+  if (!target) {
+    await evaluate(
+      client,
+      sessionId,
+      `(() => {
+        const row = document.querySelector(${JSON.stringify(row)});
+        if (row) row.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__pcbsDrag }));
+        window.__pcbsDrag = null;
+        return true;
+      })()`,
+    );
+
+    return { status: 'no-bay', partId: started.partId };
+  }
+
+  await evaluate(
+    client,
+    sessionId,
+    `(() => {
+      const bench = document.querySelector(${JSON.stringify(viewport)});
+      const row = document.querySelector(${JSON.stringify(row)});
+      const dt = window.__pcbsDrag;
+      const opts = {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: dt,
+        clientX: ${target.x},
+        clientY: ${target.y},
+      };
+
+      bench.dispatchEvent(new DragEvent('drop', opts));
+      if (row) row.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+      window.__pcbsDrag = null;
+      return true;
+    })()`,
+  );
+
+  await new Promise((done) => setTimeout(done, 320));
+
+  return {
+    status: 'dropped',
+    partId: started.partId,
+    label: target.label,
+    bad: target.bad,
+    x: target.x,
+    y: target.y,
+  };
+}
+
+/** Wait until a selector really exists, or report that it never appeared. */
+export async function waitForSelector(client, sessionId, selector, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    const found = await evaluate(
+      client,
+      sessionId,
+      `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+    );
+
+    if (found) return true;
+    await new Promise((done) => setTimeout(done, 250));
+  }
+
+  return false;
 }
 
 /** Click, then report whether a selector now exists. */
