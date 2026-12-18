@@ -1249,3 +1249,11 @@ body:not([data-route="builder"]):not([data-route="database"]) .compare-dock {
 @media (max-width: 720px) {
   .viz-score { top: auto; bottom: 74px; right: 12px; font-size: 11px; }
 }
+
+/* --- summary glow may not push the page sideways --- */
+/* The glow hung 40px past the card ('right: -40px'), which made the whole
+   builder page scroll sideways by exactly 40px at 1024px and narrower.
+   Keeping it inside the card removes the drift at the source. */
+.summary-glow {
+  right: 0;
+}

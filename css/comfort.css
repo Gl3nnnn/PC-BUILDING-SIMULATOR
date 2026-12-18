@@ -191,3 +191,17 @@
   outline: 2px solid #7fb0ff;
   outline-offset: 2px;
 }
+
+/* --- no page may scroll sideways --- */
+/* A wide child (a rail, a stage, a 3D canvas) used to push the whole page
+   sideways on the builder route at 1024px and below. Clipping the root
+   stops the page drift while leaving each strip's own scroll intact. */
+html {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
