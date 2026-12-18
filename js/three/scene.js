@@ -10,6 +10,7 @@ import { EXPLODE_KEYS, categoryTravel, explodeTargets, groupForCategory, isExplo
 import { photoSize, resolvePhotoPreset } from './rig/photo.js';
 import { showsFineDetail } from './rig/distance.js';
 import { stripePosition, stripeOpacity } from './rig/glass.js';
+import { cableLimit, cableRoute, CABLE_ENDS, clampCablePoint as clampPoint, portAnchors } from './rig/routing.js';
 import { getSettings } from '../core/settings.js';
 import { GLASS_TINTS } from './rig/parts/case.js';
 import {
@@ -575,18 +576,13 @@ export function createPCScene(container, options = {}) {
   // Cables must stay inside the chassis shell. Catmull-Rom overshoots between
   // control points, so every point (and the curve that follows) is clamped to
   // the interior of the case before the tube is built.
-  const CABLE_LIMIT = {
-    x: CASE_W / 2 - 0.055,
-    y: CASE_H / 2 - 0.055,
-    z: CASE_D / 2 - 0.055,
-  };
+  const CABLE_LIMIT = cableLimit({ width: CASE_W, height: CASE_H, depth: CASE_D });
 
+  // The routing module works on plain {x, y, z}; the cable builder wants a
+  // THREE.Vector3 back, so the two are joined here in one place.
   function clampCablePoint(vector) {
-    return vector.set(
-      Math.max(-CABLE_LIMIT.x, Math.min(CABLE_LIMIT.x, vector.x)),
-      Math.max(-CABLE_LIMIT.y, Math.min(CABLE_LIMIT.y, vector.y)),
-      Math.max(-CABLE_LIMIT.z, Math.min(CABLE_LIMIT.z, vector.z)),
-    );
+    const clamped = clampPoint({ x: vector.x, y: vector.y, z: vector.z }, CABLE_LIMIT);
+    return vector.set(clamped.x, clamped.y, clamped.z);
   }
 
   /**
@@ -614,29 +610,8 @@ export function createPCScene(container, options = {}) {
   // these spots so a plug has somewhere visible to go, and clicking one is how
   // you land a cable. They face the side glass (normal along +x) so they read as
   // discs from the default bench view.
-  const PORT_ANCHORS = {
-    'psu-24pin': [0.1, -0.235, -0.17],
-    'psu-eps': [0.1, -0.26, -0.12],
-    'psu-pcie': [0.1, -0.285, -0.16],
-    'psu-12v': [0.1, -0.285, -0.09],
-    'psu-sata': [0.1, -0.31, -0.2],
-    'board-24pin': [-0.19, 0.02, 0.155],
-    'board-eps': [-0.19, 0.345, -0.3],
-    'board-cpu-fan': [-0.19, 0.325, -0.065],
-    'board-pump': [-0.19, 0.3, -0.24],
-    'board-fan-header': [-0.19, -0.135, 0.13],
-    'board-sata': [-0.19, -0.12, -0.26],
-    'board-front': [-0.19, -0.175, 0.16],
-    'gpu-pcie': [0.15, 0.055, -0.28],
-    'gpu-12v': [0.15, 0.055, -0.28],
-    'drive-sata-power': [0.02, -0.19, -0.16],
-    'drive-sata-data': [0.02, -0.18, -0.11],
-    'case-front': [0.09, -0.09, 0.37],
-    'cooler-fan': [-0.13, 0.3, CPU_Z + 0.09],
-    'cooler-pump': [-0.16, 0.3, CPU_Z],
-    'fans-hub': [0.05, 0.05, 0.31],
-    'radiator-fans': [0.0, 0.54, 0.0],
-  };
+  const LAYOUT = { cpuZ: CPU_Z, boardX: BOARD_X, boardRearZ: BOARD_REAR_Z };
+  const PORT_ANCHORS = portAnchors(LAYOUT);
 
   const portGroup = new THREE.Group();
   portGroup.visible = Boolean(options.workbench);
@@ -709,25 +684,6 @@ export function createPCScene(container, options = {}) {
     }
   }
 
-  function cableRoute(fromId, toId) {
-    const from = PORT_ANCHORS[fromId];
-    const to = PORT_ANCHORS[toId];
-    if (!from || !to) return null;
-    const a = new THREE.Vector3(...from);
-    const b = new THREE.Vector3(...to);
-    // Two waypoints: one that drops toward the power bay, one that hugs the
-    // rear wall. Following the board's surface keeps the run looking routed
-    // instead of floating across the open glass.
-    const drop = a.clone().lerp(b, 0.5);
-    drop.x = Math.min(drop.x, BOARD_X + 0.05);
-    drop.z = Math.min(drop.z, BOARD_REAR_Z + 0.16);
-    drop.y = Math.min(a.y, b.y) - 0.02;
-    const turn = b.clone();
-    turn.x = Math.min(b.x, BOARD_X + 0.06);
-    turn.z = Math.min(b.z, BOARD_REAR_Z + 0.14);
-    return [[a.x, a.y, a.z], [drop.x, drop.y, drop.z], [turn.x, turn.y, turn.z], [b.x, b.y, b.z]];
-  }
-
   /** Draw exactly the cables in the list, and put a plug on each end. */
   function setCables(connectedIds = []) {
     while (cableGroup.children.length) {
@@ -746,43 +702,10 @@ export function createPCScene(container, options = {}) {
     for (const id of connectedIds) {
       const kind = CABLE_ENDS[id];
       if (!kind) continue;
-      const route = cableRoute(kind.from, kind.to);
+      const route = cableRoute(kind.from, kind.to, LAYOUT);
       if (!route) continue;
       addCable(cableGroup, route, 0.0075, 0x14181f, sleeve);
     }
-  }
-
-  // Cable ids and the two sockets each one joins (kept here so the scene does
-  // not import the rules module and make a cycle through build.js).
-  const CABLE_ENDS = {
-    atx24: { from: 'psu-24pin', to: 'board-24pin' },
-    eps8: { from: 'psu-eps', to: 'board-eps' },
-    'gpu-pcie': { from: 'psu-pcie', to: 'gpu-pcie' },
-    'gpu-12v': { from: 'psu-12v', to: 'gpu-12v' },
-    'sata-power': { from: 'psu-sata', to: 'drive-sata-power' },
-    'sata-data': { from: 'board-sata', to: 'drive-sata-data' },
-    'front-panel': { from: 'case-front', to: 'board-front' },
-    'cpu-fan': { from: 'cooler-fan', to: 'board-cpu-fan' },
-    'case-fan': { from: 'fans-hub', to: 'board-fan-header' },
-    'aio-pump': { from: 'cooler-pump', to: 'board-pump' },
-    'aio-radiator': { from: 'radiator-fans', to: 'board-fan-header' },
-  };
-
-  function addLineGrid(parent, width, height, z, color = 0x34405a, opacity = 0.3, step = 0.035) {
-    const points = [];
-    for (let x = -width / 2; x <= width / 2; x += step) {
-      points.push(new THREE.Vector3(x, -height / 2, z), new THREE.Vector3(x, height / 2, z));
-    }
-    for (let y = -height / 2; y <= height / 2; y += step) {
-      points.push(new THREE.Vector3(-width / 2, y, z), new THREE.Vector3(width / 2, y, z));
-    }
-    const lines = new THREE.LineSegments(
-      new THREE.BufferGeometry().setFromPoints(points),
-      new THREE.LineBasicMaterial({ color, transparent: true, opacity }),
-    );
-    lines.renderOrder = 2;
-    parent.add(lines);
-    return lines;
   }
 
   function addDimensionMark(parent, fromZ, toZ, y, x, color, label, opacity = 0.9) {
