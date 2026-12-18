@@ -9,6 +9,7 @@ import { buildCable, sleeveMaterial } from './rig/cable.js';
 import { EXPLODE_KEYS, categoryTravel, explodeTargets, groupForCategory, isExploded } from './rig/explode.js';
 import { photoSize, resolvePhotoPreset } from './rig/photo.js';
 import { showsFineDetail } from './rig/distance.js';
+import { stripePosition, stripeOpacity } from './rig/glass.js';
 import { getSettings } from '../core/settings.js';
 import { GLASS_TINTS } from './rig/parts/case.js';
 import {
@@ -172,6 +173,8 @@ export function createPCScene(container, options = {}) {
   const fanRotors = [];
   // Sub-pixel detail - fan corner screws and the like - switched off by distance.
   const fineDetails = [];
+  // Glass highlights that slide as the camera orbits. Rebuilt with the rig.
+  const glassStreaks = [];
   const ownedTextures = [];
   // Every group that holds built geometry, so dispose can empty them all.
   const contentGroups = [];
@@ -892,7 +895,7 @@ export function createPCScene(container, options = {}) {
     coolerFinish, CPU_Y, CPU_Z, createPcbTexture, createPerforationTexture,
     createStreakTexture, DIMM_PITCH, DIMM_Z0, explodeParts, getItems, glow, GPU_REAR_Z, GPU_Y,
     gpuSeries, mat, measureGroup, memoryStyle, panelNodes, partsGroup, PLATFORM_Y,
-    platformRing, glassMaterials, glassTint, registerExplode, rgbMaterial, rootGroup, SIZE_SCALE, state, tex, THREE
+    platformRing, glassMaterials, glassStreaks, glassTint, registerExplode, rgbMaterial, rootGroup, SIZE_SCALE, state, tex, THREE
   };
   const buildCase = (...args) => buildCaseModel(kit, ...args);
   const buildMotherboard = (...args) => buildMotherboardModel(kit, ...args);
@@ -925,6 +928,7 @@ export function createPCScene(container, options = {}) {
     rgbMaterials.length = 0;
     fanRotors.length = 0;
     fineDetails.length = 0;
+    glassStreaks.length = 0;
     const pcCase = getItems(build, 'case')[0];
     const board = getItems(build, 'motherboard')[0];
     const cpu = getItems(build, 'cpu')[0];
@@ -1042,6 +1046,14 @@ export function createPCScene(container, options = {}) {
     // Fans idle-spin so the machine reads as powered on.
     for (const entry of fanRotors) {
       entry.rotor.rotation.z -= 0.012 * entry.speed;
+    }
+    // Glass highlight: the glare band slides across the pane as you orbit. A
+    // band left at a fixed spot is the tell that glass is a painted rectangle,
+    // because a real pane reflects a different part of the room from every
+    // angle. Geometry caps the travel, so it never crosses the pane edge.
+    for (const entry of glassStreaks) {
+      entry.mesh.position.z = stripePosition(view.theta, entry.span);
+      entry.material.opacity = stripeOpacity(view.theta, entry.base);
     }
     // Distance detail: the finest trim is only drawn when the camera is close
     // enough for it to cover a pixel. Nothing is disposed - the mesh is already

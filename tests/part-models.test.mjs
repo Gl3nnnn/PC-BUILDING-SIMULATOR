@@ -111,6 +111,8 @@ function makeKit() {
   const rgbMaterials = [];
   const ownedTextures = [];
   const glassMaterials = [];
+  // Bands of glare on the side pane, moved each frame by the camera angle.
+  const glassStreaks = [];
 
   const surfaces = createSurfaceKit(state, rgbMaterials, ownedTextures);
   const {
@@ -173,6 +175,7 @@ function makeKit() {
     explodeParts,
     fanRotors,
     glassMaterials,
+    glassStreaks,
     ownedTextures,
     surfaces,
     mat,

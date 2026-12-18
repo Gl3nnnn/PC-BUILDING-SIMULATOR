@@ -8,8 +8,14 @@
 import * as THREE from 'three';
 
 // Glass tints the player can choose in Settings. The trade-off is honest:
-// `dark` hides cable clutter and looks like a real tempered panel; `clear`
-// shows every part but lets more studio light through the glass.
+// `dark` hides cable clutter, `smoked` is the default tempered look, and
+// `clear` shows every part but lets more studio light through the glass.
+//
+// The glare band on the side pane: its width decides how far it may travel,
+// because the pane is only about 0.8 deep. See rig/glass.js for the rule.
+export const STREAK_WIDTH = 0.42;
+export const STREAK_BASE_OPACITY = 0.16;
+
 export const GLASS_TINTS = {
   clear: { color: 0x8899b0, opacity: 0.035, clearColor: 0xb0c8e8, clearOpacity: 0.025, edge: 0x2c3d55 },
   smoked: { color: 0x2a3a50, opacity: 0.1, clearColor: 0x8ab0e0, clearOpacity: 0.06, edge: 0x243449 },
@@ -20,7 +26,7 @@ export function buildCaseModel(kit, pcCase) {
   const {
     accentOf, addBox, addCylinder, addRoundedBox, addScrew, BOARD_X, brandPlate, brandStyle,
     CASE_D, CASE_H, CASE_W, caseGroup, createPerforationTexture, createStreakTexture,
-    explodeParts, glassMaterials, glassTint, glow, mat, panelNodes, PLATFORM_Y, platformRing,
+    explodeParts, glassMaterials, glassStreaks, glassTint, glow, mat, panelNodes, PLATFORM_Y, platformRing,
     registerExplode, rgbMaterial, rootGroup, SIZE_SCALE, state, tex, THREE
   } = kit;
 
@@ -158,21 +164,32 @@ export function buildCaseModel(kit, pcCase) {
       edge.castShadow = false;
       glassGroup.add(edge);
     }
+    const streakMaterial = new THREE.MeshBasicMaterial({
+      map: tex('streak', createStreakTexture),
+      transparent: true,
+      opacity: STREAK_BASE_OPACITY,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
     const streak = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.42, CASE_H - 0.2),
-      new THREE.MeshBasicMaterial({
-        map: tex('streak', createStreakTexture),
-        transparent: true,
-        opacity: 0.16,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
+      new THREE.PlaneGeometry(STREAK_WIDTH, CASE_H - 0.2),
+      streakMaterial,
     );
     streak.rotation.y = Math.PI / 2;
-    streak.position.set(CASE_W / 2 + 0.008, 0, 0.12);
+    // Starts centred: the frame loop moves it to wherever the camera angle
+    // says the reflection belongs.
+    streak.position.set(CASE_W / 2 + 0.008, 0, 0);
     streak.renderOrder = 5;
     caseGroup.add(streak);
     glassGroup.add(streak);
+    // Half the pane's depth, less half the band, is how far the highlight can
+    // slide before it would hang off the edge of the glass.
+    glassStreaks.push({
+      mesh: streak,
+      material: streakMaterial,
+      base: STREAK_BASE_OPACITY,
+      span: Math.max(0, (CASE_D - 0.075) / 2 - STREAK_WIDTH / 2),
+    });
 
     // Roof glass gets its own, clearer material: the shared glass carried the
     // studio reflection at full strength, so looking down from above turned the
