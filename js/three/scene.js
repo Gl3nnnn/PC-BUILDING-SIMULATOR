@@ -7,6 +7,7 @@ import { buildGLB } from './rig/export-glb.js';
 import { createFanKit } from './rig/fan.js';
 import { buildCable, sleeveMaterial } from './rig/cable.js';
 import { EXPLODE_KEYS, categoryTravel, explodeTargets, groupForCategory, isExploded } from './rig/explode.js';
+import { photoSize, resolvePhotoPreset } from './rig/photo.js';
 import { getSettings } from '../core/settings.js';
 import { GLASS_TINTS } from './rig/parts/case.js';
 import {
@@ -119,7 +120,10 @@ export function createPCScene(container, options = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelBudget));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = simple ? 1.24 : 1.16;
+  // Kept as a named value because photo mode borrows the exposure and has to
+  // hand it back exactly when it is switched off.
+  const defaultExposure = simple ? 1.24 : 1.16;
+  renderer.toneMappingExposure = defaultExposure;
   renderer.shadowMap.enabled = !simple;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.className = 'pc-canvas';
@@ -153,6 +157,8 @@ export function createPCScene(container, options = {}) {
     explodeT: { panels: 0, cooling: 0, cards: 0, power: 0 },
     explodeGroups: { panels: false, cooling: false, cards: false, power: false },
     dragging: false,
+    // Which photo look is on, or null when the normal view is showing.
+    photo: null,
     lastInteraction: 0,
     disposed: false,
     accent: new THREE.Color(0x2f81f7),
@@ -1194,17 +1200,25 @@ export function createPCScene(container, options = {}) {
     getGlass() {
       return glassTint;
     },
-    // Photo mode: hide the platform, rings, grid and measure markers, and lift
-    // the background to a flat studio grey so a capture looks like a product
-    // shot instead of a screenshot of a dark room.
-    setPhoto(on) {
+    // Photo mode: hide the platform, rings and measure markers and lift the
+    // background so a capture looks like a product shot instead of a screenshot
+    // of a dark room. Each look is a preset in rig/photo.js.
+    // Leaving it out keeps the plain clean backdrop an old caller expects.
+    setPhoto(on, preset) {
       const enabled = Boolean(on);
-      platform.visible = !enabled;
+      const look = resolvePhotoPreset(preset);
+      platform.visible = enabled ? Boolean(look.platform) : true;
       measureGroup.visible = enabled ? false : state.measure;
-      if (scene.background) scene.background = null;
-      scene.background = enabled ? new THREE.Color(0x101418) : null;
+      scene.background = enabled ? new THREE.Color(look.background) : null;
+      // A dark backdrop would swallow a black case, so each look carries its own
+      // exposure rather than sharing the scene's default.
+      renderer.toneMappingExposure = enabled ? look.exposure : defaultExposure;
+      state.photo = enabled ? look.id : null;
       startLoop();
       return enabled;
+    },
+    getPhoto() {
+      return state.photo;
     },
     // What the renderer is actually doing, for the stats badge.
     getStats() {
@@ -1237,9 +1251,28 @@ export function createPCScene(container, options = {}) {
       if (document.hidden || !inView) return;
       startLoop();
     },
-    snapshot() {
-      renderer.render(scene, camera);
-      return renderer.domElement.toDataURL('image/png');
+    // A still of the rig. `sizeId` names a PHOTO_SIZES entry; the default is
+    // whatever the canvas already is. The larger sizes are drawn at true pixels
+    // (pixel ratio 1) and the canvas is put back exactly as it was afterwards,
+    // so an export never leaves the live view stretched.
+    snapshot(sizeId) {
+      const target = photoSize(sizeId, container.clientWidth / (container.clientHeight || 1), container.clientWidth);
+      const savedRatio = renderer.getPixelRatio();
+      const savedAspect = camera.aspect;
+      renderer.setPixelRatio(1);
+      renderer.setSize(target.width, target.height, false);
+      camera.aspect = target.width / target.height;
+      camera.updateProjectionMatrix();
+      try {
+        renderer.render(scene, camera);
+        return renderer.domElement.toDataURL('image/png');
+      } finally {
+        renderer.setPixelRatio(savedRatio);
+        camera.aspect = savedAspect;
+        camera.updateProjectionMatrix();
+        resize();
+        startLoop();
+      }
     },
     // Hand the rig to other 3D tools: a .glb of exactly what is on screen,
     // with the parts as separate nodes named by their catalogue id.

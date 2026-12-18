@@ -2,6 +2,7 @@ import { CATEGORIES } from '../data/hardware.js';
 import { store, on } from '../core/store.js';
 import { buildPowerDraw, buildTotal, getItems, selectedCount } from '../core/build.js';
 import { explodeLabel, isExploded, nextExplodeMode } from '../three/rig/explode.js';
+import { PHOTO_SIZES, nextPhotoPreset, resolvePhotoPreset } from '../three/rig/photo.js';
 import { evaluateBuild, getCompatibilitySummary } from '../core/compat.js';
 import { getPriceSourceLabel } from '../core/prices.js';
 import { escapeHtml, peso, downloadFile, safeFilename } from '../core/format.js';
@@ -139,8 +140,11 @@ export function render(root) {
                 <button class="viz-tool" type="button" data-viz="glb" title="Download this rig as a .glb 3D file">
                   ${icon('download', 15)}<span>GLB</span>
                 </button>
-                <button class="viz-tool" type="button" data-viz="photo" aria-pressed="false" title="Hide the desk and rings for a clean product shot">
+                <button class="viz-tool" type="button" data-viz="photo" aria-pressed="false" title="Hide the desk for a clean product shot">
                   ${icon('camera', 15)}<span>Photo</span>
+                </button>
+                <button class="viz-tool" type="button" data-viz="photo-look" hidden title="Cycle the photo backdrop: clean, studio, dark">
+                  ${icon('layers', 15)}<span data-photo-look-label>Clean</span>
                 </button>
                 <button class="viz-tool" type="button" data-viz="stats" aria-pressed="false" title="Show frames, draw calls and triangles">
                   ${icon('activity', 15)}<span>Stats</span>
@@ -176,6 +180,11 @@ export function render(root) {
             <button class="icon-button" type="button" data-share-close aria-label="Close share preview">${icon('close', 16)}</button>
           </div>
           <img class="viz-share-image" id="viz-share-image" alt="Shareable preview of the current PC build" />
+          <div class="viz-share-sizes" role="group" aria-label="Rig image size">
+            <span class="viz-share-sizes-label">Rig image</span>
+            ${PHOTO_SIZES.map((size) => `<button class="viz-size" type="button" data-rig-size="${size.id}">${size.label}</button>`).join('')}
+            <span class="viz-share-sizes-note" data-rig-size-note></span>
+          </div>
           <div class="viz-share-actions">
             <a class="btn btn--primary" id="viz-share-download" download="pc-build-studio.png">${icon('download', 15)}<span>Download image</span></a>
             <button class="btn btn--ghost" type="button" data-share-copy>${icon('copy', 15)}<span>Copy share link</span></button>
@@ -205,7 +214,41 @@ export function render(root) {
 
   let sceneApi = null;
   let disposed = false;
-  const controls = { autoRotate: true, rgb: true, exploded: 'off', measure: false, angle: 'side', fullscreen: false, photo: false, stats: false };
+  const controls = { autoRotate: true, rgb: true, exploded: 'off', measure: false, angle: 'side', fullscreen: false, photo: false, photoLook: 'clean', rigSize: 'screen', stats: false };
+
+  // The size chosen in the share preview re-renders the rig still at bigger true
+  // pixels, so a 4K download is really 4K instead of an upscaled screenshot.
+  function updateRigSizeButtons() {
+    page.querySelectorAll('[data-rig-size]').forEach((button) => {
+      const active = button.dataset.rigSize === controls.rigSize;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+    const note = page.querySelector('[data-rig-size-note]');
+    if (note) {
+      note.textContent = controls.rigSize === 'screen'
+        ? 'Same size as the preview'
+        : `${controls.rigSize === 'uhd' ? '4K' : 'Full HD'} still of the rig`;
+    }
+  }
+
+  async function renderRigImage(sizeId, button) {
+    if (!sceneApi) {
+      toast('3D preview unavailable', 'A larger rig image needs the live scene. Enable hardware acceleration and try again.', 'warning');
+      return;
+    }
+    controls.rigSize = sizeId;
+    updateRigSizeButtons();
+    if (button) button.disabled = true;
+    try {
+      shareImage.src = sceneApi.snapshot(sizeId);
+    } catch (error) {
+      console.error(error);
+      toast('Could not enlarge the image', 'This browser refused the bigger canvas. Try Full HD instead.', 'error');
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
 
   function showFallback(message, detail = '') {
     const fallbackArt = getItems(store.getCurrent(), 'case')[0];
@@ -443,6 +486,16 @@ export function render(root) {
       photoButton.classList.toggle('is-active', controls.photo);
       photoButton.setAttribute('aria-pressed', String(controls.photo));
     }
+    // The backdrop choice only makes sense while photo mode is on, so it appears
+    // with it instead of sitting in the toolbar doing nothing.
+    const lookButton = page.querySelector('[data-viz="photo-look"]');
+    if (lookButton) {
+      lookButton.hidden = !controls.photo;
+      const look = resolvePhotoPreset(controls.photoLook);
+      const lookLabel = lookButton.querySelector('[data-photo-look-label]');
+      if (lookLabel) lookLabel.textContent = look.label;
+      lookButton.title = `Photo backdrop: ${look.label}. ${look.description}`;
+    }
     const statsButton = page.querySelector('[data-viz="stats"]');
     if (statsButton) {
       statsButton.classList.toggle('is-active', controls.stats);
@@ -509,6 +562,11 @@ export function render(root) {
       }
       return;
     }
+    const sizeButton = event.target.closest('[data-rig-size]');
+    if (sizeButton) {
+      await renderRigImage(sizeButton.dataset.rigSize, sizeButton);
+      return;
+    }
 
     const button = event.target.closest('[data-viz]');
     if (!button) return;
@@ -549,7 +607,15 @@ export function render(root) {
       sceneApi?.resetView();
     } else if (action === 'photo') {
       controls.photo = !controls.photo;
-      sceneApi?.setPhoto?.(controls.photo);
+      sceneApi?.setPhoto?.(controls.photo, controls.photoLook);
+      updateControls();
+    } else if (action === 'photo-look') {
+      const look = nextPhotoPreset(controls.photoLook);
+      controls.photoLook = look.id;
+      // A preset picked before photo mode is switched on would have nothing to
+      // colour, so choosing one turns the mode on.
+      controls.photo = true;
+      sceneApi?.setPhoto?.(true, look.id);
       updateControls();
     } else if (action === 'glass') {
       const order = ['smoked', 'clear', 'dark'];
@@ -582,12 +648,13 @@ export function render(root) {
       }
       button.disabled = true;
       try {
-        const dataUrl = await buildShareImage(sceneApi.snapshot());
+        const dataUrl = await buildShareImage(sceneApi.snapshot('screen'));
         shareImage.src = dataUrl;
         shareDownload.href = dataUrl;
         const slug = (store.getCurrent().name || 'pc-build').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pc-build';
         shareDownload.download = `${slug}-pc-build-studio.png`;
         shareOverlay.hidden = false;
+        updateRigSizeButtons();
       } catch (error) {
         console.error(error);
         toast('Could not create the share image', 'Try again after the 3D scene has finished loading.', 'error');

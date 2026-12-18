@@ -609,3 +609,43 @@
   pointer-events: none;
 }
 .viz-stats[hidden] { display: none; }
+/* --- rig image sizes in the share preview --- */
+.viz-share-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(15, 22, 34, 0.55);
+  border: 1px solid rgba(122, 148, 200, 0.18);
+}
+.viz-share-sizes-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8fa2c4;
+  font-weight: 700;
+}
+.viz-size {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(122, 148, 200, 0.28);
+  background: rgba(24, 34, 50, 0.7);
+  color: #cfdcf4;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.viz-size:hover { border-color: rgba(148, 178, 235, 0.55); color: #f2f7ff; }
+.viz-size.is-active {
+  border-color: rgba(109, 140, 255, 0.85);
+  background: rgba(109, 140, 255, 0.22);
+  color: #f2f7ff;
+}
+.viz-size:disabled { opacity: 0.55; cursor: progress; }
+.viz-share-sizes-note {
+  font-size: 12px;
+  color: #7f8fae;
+}
