@@ -8,6 +8,7 @@ import { createFanKit } from './rig/fan.js';
 import { buildCable, sleeveMaterial } from './rig/cable.js';
 import { EXPLODE_KEYS, categoryTravel, explodeTargets, groupForCategory, isExploded } from './rig/explode.js';
 import { photoSize, resolvePhotoPreset } from './rig/photo.js';
+import { showsFineDetail } from './rig/distance.js';
 import { getSettings } from '../core/settings.js';
 import { GLASS_TINTS } from './rig/parts/case.js';
 import {
@@ -169,6 +170,8 @@ export function createPCScene(container, options = {}) {
   // travel are worked out when it is tagged.
   const partExplodeParts = [];
   const fanRotors = [];
+  // Sub-pixel detail - fan corner screws and the like - switched off by distance.
+  const fineDetails = [];
   const ownedTextures = [];
   // Every group that holds built geometry, so dispose can empty them all.
   const contentGroups = [];
@@ -876,7 +879,7 @@ export function createPCScene(container, options = {}) {
   // back into this file for anything.
   // Fans are drawn the same way by three part families, so the helper is its
   // own module: it receives the surface kit and the live rotor list.
-  const addFan = createFanKit({ state, fanRotors, surfaces, brandStyle, brandHub });
+  const addFan = createFanKit({ state, fanRotors, fineDetails, surfaces, brandStyle, brandHub });
 
   // The kit is everything a part model may ask for: layout constants, scene
   // groups, the shared surfaces, brand artwork and the helpers the models draw
@@ -921,6 +924,7 @@ export function createPCScene(container, options = {}) {
     clearGroup(measureGroup);
     rgbMaterials.length = 0;
     fanRotors.length = 0;
+    fineDetails.length = 0;
     const pcCase = getItems(build, 'case')[0];
     const board = getItems(build, 'motherboard')[0];
     const cpu = getItems(build, 'cpu')[0];
@@ -1038,6 +1042,13 @@ export function createPCScene(container, options = {}) {
     // Fans idle-spin so the machine reads as powered on.
     for (const entry of fanRotors) {
       entry.rotor.rotation.z -= 0.012 * entry.speed;
+    }
+    // Distance detail: the finest trim is only drawn when the camera is close
+    // enough for it to cover a pixel. Nothing is disposed - the mesh is already
+    // in the rig, so this is a flag flip and costs no rebuild.
+    const fineVisible = showsFineDetail(view.radius);
+    for (const mesh of fineDetails) {
+      if (mesh.visible !== fineVisible) mesh.visible = fineVisible;
     }
     // Explode is now per group: panels, cooling, cards and power each travel on
     // their own, so you can lift the cooling out of the way without the side

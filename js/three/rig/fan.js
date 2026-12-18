@@ -22,12 +22,14 @@ const scratchVector = new THREE.Vector3(1, 1, 1);
  * @param {object} deps
  * @param {object} deps.state     Scene state, read for its accent colour.
  * @param {Array}  deps.fanRotors Live rotor list the animation loop spins.
+ * @param {Array}  deps.fineDetails Live list of sub-pixel meshes the loop hides
+ *                 when the camera is far away.
  * @param {object} deps.surfaces  Shared geometry, material and texture kit.
  * @param {Function} deps.brandStyle Brand design lookup for a maker's frame.
  * @param {Function} deps.brandHub   Hub sticker artwork for the maker.
  * @returns {Function} addFan(parent, position, radius, fanOptions)
  */
-export function createFanKit({ state, fanRotors, surfaces, brandStyle, brandHub }) {
+export function createFanKit({ state, fanRotors, fineDetails, surfaces, brandStyle, brandHub }) {
   const {
     mat, geo, tex, addRoundedBox, rgbMaterial, createBladeGeometry,
   } = surfaces;
@@ -108,6 +110,9 @@ export function createFanKit({ state, fanRotors, surfaces, brandStyle, brandHub 
       screws.instanceMatrix.needsUpdate = true;
       screws.castShadow = false;
       group.add(screws);
+      // Corner screws are the finest detail on a fan: at the far end of the
+      // orbit they are smaller than a pixel, so the loop switches them off.
+      if (fineDetails) fineDetails.push(screws);
     } else {
       // Unframed fans still get a chunky housing ring: a hairline rim left the
       // rotor looking like a bare disc pasted onto the front panel.
