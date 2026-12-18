@@ -11,6 +11,7 @@ import { photoSize, resolvePhotoPreset } from './rig/photo.js';
 import { showsFineDetail } from './rig/distance.js';
 import { stripePosition, stripeOpacity } from './rig/glass.js';
 import { cableLimit, cableRoute, CABLE_ENDS, clampCablePoint as clampPoint, portAnchors } from './rig/routing.js';
+import { bayLayout, haloPulse, markerVisual } from './rig/bays.js';
 import { getSettings } from '../core/settings.js';
 import { GLASS_TINTS } from './rig/parts/case.js';
 import {
@@ -445,27 +446,20 @@ export function createPCScene(container, options = {}) {
   // One ring per assembly step, sitting at the place that part belongs. They
   // face the side glass (normal along +x) so from the default side view they
   // read as circles over the bay they mark.
-  const SLOT_BAYS = [
-    { id: 'case', x: 0, y: -CASE_H / 2 + 0.08, z: 0.02, radius: 0.115 },
-    { id: 'standoffs', x: BOARD_X, y: BOARD_Y, z: BOARD_REAR_Z + (BOARD_FRONT_Z - BOARD_REAR_Z) / 2, radius: 0.055 },
-    { id: 'cpu', x: BOARD_X + 0.045, y: CPU_Y, z: CPU_Z, radius: 0.032 },
-    { id: 'ram', x: BOARD_X + 0.06, y: 0.27, z: DIMM_Z0 + DIMM_PITCH * 1.5, radius: 0.05 },
-    { id: 'paste', x: BOARD_X + 0.09, y: CPU_Y + 0.03, z: CPU_Z, radius: 0.03 },
-    { id: 'cooler', x: BOARD_X + 0.11, y: CPU_Y + 0.08, z: CPU_Z, radius: 0.062 },
-    { id: 'mount', x: BOARD_X, y: BOARD_Y - 0.16, z: BOARD_REAR_Z + (BOARD_FRONT_Z - BOARD_REAR_Z) / 2, radius: 0.05 },
-    { id: 'storage', x: BOARD_X + 0.05, y: 0.11, z: BOARD_REAR_Z + 0.2, radius: 0.04 },
-    { id: 'gpu', x: 0, y: GPU_Y, z: GPU_REAR_Z + 0.18, radius: 0.075 },
-    { id: 'psu', x: BOARD_X + 0.26, y: -0.28, z: -0.16, radius: 0.06 },
-    { id: 'power', x: BOARD_X + 0.02, y: 0.36, z: BOARD_REAR_Z - 0.02, radius: 0.038 },
-    { id: 'front', x: BOARD_X + 0.03, y: -0.06, z: BOARD_FRONT_Z - 0.07, radius: 0.032 },
-    { id: 'fans', x: 0, y: 0.16, z: CASE_D / 2 - 0.1, radius: 0.07 },
-  ];
+  // The spots and their colours live in rig/bays.js, where they can be checked
+  // without a renderer; the rings themselves are built below.
+  const slotBays = bayLayout({
+    caseH: CASE_H, caseD: CASE_D, boardX: BOARD_X, boardY: BOARD_Y,
+    boardRearZ: BOARD_REAR_Z, boardFrontZ: BOARD_FRONT_Z,
+    cpuY: CPU_Y, cpuZ: CPU_Z, dimmZ0: DIMM_Z0, dimmPitch: DIMM_PITCH,
+    gpuY: GPU_Y, gpuRearZ: GPU_REAR_Z,
+  });
 
   const SLOT_COLORS = { current: 0xf5a524, waiting: 0x38bdf8 };
   const slotMarkers = [];
   let assemblyStepId = 'case';
 
-  for (const bay of SLOT_BAYS) {
+  for (const bay of slotBays) {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(bay.radius * 0.72, bay.radius, 44),
       new THREE.MeshBasicMaterial({
@@ -503,19 +497,14 @@ export function createPCScene(container, options = {}) {
 
   function setAssemblyStep(stepId, options = {}) {
     assemblyStepId = stepId || '';
-    const done = Array.isArray(options.done) ? options.done : [];
     for (const marker of slotMarkers) {
-      const isDone = done.includes(marker.id);
-      const isCurrent = marker.id === assemblyStepId;
-      // A done bay keeps a dim ring so the finished work still reads on the rig;
-      // the current bay glows amber; bays not reached yet sit faint blue.
-      marker.ring.visible = !isDone || isCurrent;
-      marker.halo.visible = isCurrent;
-      const color = isCurrent ? SLOT_COLORS.current : isDone ? 0x22c55e : SLOT_COLORS.waiting;
-      marker.ring.material.color.setHex(color);
-      marker.halo.material.color.setHex(color);
-      marker.ring.material.opacity = isCurrent ? 0.85 : isDone ? 0.16 : 0.22;
-      marker.halo.material.opacity = isCurrent ? 0.18 : 0.06;
+      const look = markerVisual(marker.id, { stepId: assemblyStepId, done: options.done });
+      marker.ring.visible = look.ringVisible;
+      marker.halo.visible = look.haloVisible;
+      marker.ring.material.color.setHex(look.color);
+      marker.halo.material.color.setHex(look.color);
+      marker.ring.material.opacity = look.ringOpacity;
+      marker.halo.material.opacity = look.haloOpacity;
       marker.ring.userData.targetScale = 1;
     }
   }
@@ -1038,9 +1027,9 @@ export function createPCScene(container, options = {}) {
     if (slotGroup.visible) {
       for (const marker of slotMarkers) {
         if (marker.halo.visible) {
-          const wobble = 1 + Math.sin(time * 2.4) * 0.08;
-          marker.halo.scale.setScalar(wobble);
-          marker.halo.material.opacity = 0.1 + (Math.sin(time * 2.4) * 0.5 + 0.5) * 0.12;
+          const pulse = haloPulse(time);
+          marker.halo.scale.setScalar(pulse.scale);
+          marker.halo.material.opacity = pulse.opacity;
         }
       }
     }
