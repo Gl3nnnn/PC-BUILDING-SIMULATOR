@@ -7,6 +7,8 @@
  */
 
 import { readKey, writeKey } from './local-store.js';
+import { getLesson } from '../data/lessons.js';
+import { addXp } from './career.js';
 
 const KEY = 'pcbs.learn.v1';
 const LEARN_VERSION = 2;
@@ -76,11 +78,15 @@ export function getLearningStats(total) {
  * Record an assessment attempt. A result only counts as passed when every
  * question is right; the attempt count keeps rising either way, so a page can
  * show "two attempts" without calling it progress.
+ *
+ * Passing a lesson pays experience the first time only, so a lesson can never
+ * be farmed by retaking it. The reward lives on the lesson itself.
  */
 export function recordLessonResult(id, score, total) {
   if (!id) return null;
   const previous = state.lessons[id] || { attempts: 0, score: 0, total: 0, passed: false };
   const passed = total > 0 && score === total;
+  const firstPass = passed && !previous.passed;
   state.lessons[id] = {
     passed: previous.passed || passed,
     score: Math.max(previous.score, score),
@@ -88,6 +94,10 @@ export function recordLessonResult(id, score, total) {
     attempts: previous.attempts + 1,
     at: new Date().toISOString(),
   };
+  if (firstPass) {
+    const reward = Number(getLesson(id)?.xp) || 0;
+    if (reward > 0) addXp(reward);
+  }
   persist();
   emit();
   return state.lessons[id];

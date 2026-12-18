@@ -25,6 +25,7 @@ export const LESSONS = [
     title: 'Know every part',
     blurb: 'Name the nine parts of a PC and what each one actually does.',
     minutes: 6,
+    xp: 120,
     icon: 'cube',
     partIds: ['case-lianli-o11-evo', 'cpu-i5-12400f'],
     steps: [
@@ -80,6 +81,7 @@ export const LESSONS = [
     title: 'Seat the CPU',
     blurb: 'Install a processor without bending a single pin.',
     minutes: 5,
+    xp: 90,
     icon: 'cpu',
     partIds: ['cpu-r7-9800x3d'],
     steps: [
@@ -121,6 +123,7 @@ export const LESSONS = [
     title: 'Thermal paste and the cooler',
     blurb: 'Apply paste and mount a cooler so the CPU stays cool.',
     minutes: 6,
+    xp: 90,
     icon: 'cooler',
     partIds: ['cooler-noctua-nhd15'],
     steps: [
@@ -166,6 +169,7 @@ export const LESSONS = [
     title: 'Memory and storage',
     blurb: 'Click RAM into its slots and mount an NVMe drive correctly.',
     minutes: 5,
+    xp: 90,
     icon: 'ram',
     partIds: ['ram-tridentz-rgb-32-3600'],
     steps: [
@@ -211,6 +215,7 @@ export const LESSONS = [
     title: 'Mount the board and wire power',
     blurb: 'Fit the board on its standoffs and connect the cables that matter.',
     minutes: 7,
+    xp: 90,
     icon: 'motherboard',
     partIds: ['mb-msi-b650-tomahawk'],
     steps: [
@@ -256,6 +261,7 @@ export const LESSONS = [
     title: 'Troubleshoot: no display',
     blurb: 'Work through a dead monitor like a technician, in the right order.',
     minutes: 8,
+    xp: 120,
     icon: 'wrench',
     partIds: ['gpu-rtx-4070-super'],
     steps: [
@@ -307,6 +313,7 @@ export const LESSONS = [
     title: 'Airflow: pressure and direction',
     blurb: 'Which way every fan should blow, and why two intake fans beat one exhaust.',
     minutes: 5,
+    xp: 120,
     icon: 'fan',
     partIds: ['fans-arctic-p12-3', 'case-corsair-4000d'],
     steps: [
@@ -362,6 +369,7 @@ export const LESSONS = [
     title: 'Undervolting: cool it without slowing it',
     blurb: 'Lower voltage, same clocks, less heat and less noise. The free performance trick.',
     minutes: 6,
+    xp: 120,
     icon: 'bolt',
     partIds: ['cpu-r7-7800x3d', 'cooler-thermalright-pa120'],
     steps: [
@@ -417,6 +425,7 @@ export const LESSONS = [
     title: 'BIOS: what it does and when to update',
     blurb: 'The firmware that starts the board, and the one case where updating it is required.',
     minutes: 5,
+    xp: 90,
     icon: 'panel',
     partIds: ['mb-msi-b650-tomahawk', 'cpu-r7-7800x3d'],
     steps: [
@@ -466,6 +475,7 @@ export const LESSONS = [
     title: 'Size the power supply',
     blurb: 'Work out the wattage a build needs and read an 80 PLUS rating honestly.',
     minutes: 6,
+    xp: 120,
     icon: 'psu',
     partIds: ['psu-corsair-rm850e', 'psu-seasonic-gx650'],
     steps: [
@@ -521,6 +531,7 @@ export const LESSONS = [
     title: 'Why a fast part runs slow',
     blurb: 'Spot thermal throttling, power limits and the cooler that is quietly holding you back.',
     minutes: 6,
+    xp: 120,
     icon: 'cooler',
     partIds: ['cpu-r7-9800x3d', 'cooler-thermalright-pa120'],
     steps: [
@@ -576,6 +587,7 @@ export const LESSONS = [
     title: 'Storage: speed, space and safety',
     blurb: 'Choose the right drive for each job and know what RAID really protects.',
     minutes: 6,
+    xp: 120,
     icon: 'storage',
     partIds: ['ssd-samsung-980-1tb', 'hdd-seagate-2tb'],
     steps: [
