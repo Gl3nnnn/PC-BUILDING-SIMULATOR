@@ -205,3 +205,83 @@ body {
   overflow-x: clip;
   max-width: 100%;
 }
+/* --- 3D toolbar: always one row --- */
+/* Seventeen buttons used to wrap into five rows and eat up to 30% of the 3D view. */
+.viz-toolbar {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-toolbar-title {
+  flex: 0 0 auto;
+}
+
+.viz-toolbar-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.viz-toolbar-actions::-webkit-scrollbar {
+  display: none;
+}
+
+.viz-toolgroup {
+  flex: 0 0 auto;
+}
+
+.viz-tool {
+  flex: 0 0 auto;
+  height: 30px;
+}
+
+/* Below a wide desktop the labels go and only the glyphs stay; the four camera
+   angles keep their words, because "Side / Front" is what makes them usable. */
+@media (max-width: 1560px) {
+  .viz-tool span {
+    display: none;
+  }
+
+  .viz-tool {
+    width: 30px;
+    min-width: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .viz-toolgroup .viz-tool {
+    width: 28px;
+    min-width: 28px;
+  }
+
+  .viz-angle {
+    width: auto;
+    min-width: 0;
+    padding: 0 7px;
+    font-size: 9px;
+  }
+
+  .viz-toolbar-actions {
+    gap: 5px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .viz-toolbar-title {
+    display: none;
+  }
+}
+/* -- long toolbars must scroll from the start, never clip their first group -- */
+.viz-toolbar-actions {
+  justify-content: flex-start;
+}
+
+.viz-toolbar-actions > :first-child {
+  margin-left: auto;
+}
