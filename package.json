@@ -16,7 +16,8 @@
     "precache:check": "node scripts/build-precache.mjs --check",
     "check:live": "node scripts/check-live.mjs",
     "check:live:full": "node scripts/check-live.mjs --full",
-    "check": "npm run validate && npm run check:prices && npm run precache:check && npm run check:pages && npm run check:exports && npm test"
+    "check": "npm run validate && npm run check:prices && npm run precache:check && npm run check:pages && npm run check:exports && npm test",
+    "check:screens": "node tests/screens.mjs"
   }
 }
 
