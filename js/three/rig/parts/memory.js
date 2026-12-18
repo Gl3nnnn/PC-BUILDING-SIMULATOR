@@ -94,7 +94,7 @@ export function buildMemoryModel(kit, build) {
         // Trident Z: a comb of little fins across the top of the spreader.
         const teeth = [];
         for (let tooth = 0; tooth < 7; tooth += 1) teeth.push([BOARD_X + 0.034, crownY + 0.008, z - 0.012 + tooth * 0.004]);
-        addInstances(partsGroup, new THREE.BoxGeometry(0.032, 0.014, 0.0016), crownMaterial, teeth);
+        addInstances(partsGroup, new THREE.BoxGeometry(0.032, 0.014, 0.0016), crownMaterial, teeth, { contact: true });
         addRoundedBox(partsGroup, 0.032, 0.008, 0.032, 0.003, BOARD_X + 0.034, crownY + 0.002, z, topMaterial, 'y').castShadow = false;
       } else if (trim.top === 'low') {
         // LPX: nothing on top but a thin dark cap.

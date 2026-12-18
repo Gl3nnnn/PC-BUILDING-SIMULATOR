@@ -70,7 +70,7 @@ export function buildMotherboardModel(kit, build) {
     // VRM heatsinks with parallel fins.
     const vrmFins = [];
     for (let index = 0; index < 9; index += 1) vrmFins.push([BOARD_X + 0.047, 0.33, BOARD_REAR_Z + 0.085 + index * 0.016]);
-    addInstances(partsGroup, new THREE.BoxGeometry(0.05, 0.17, 0.007), heatsinkMaterial, vrmFins);
+    addInstances(partsGroup, new THREE.BoxGeometry(0.05, 0.17, 0.007), heatsinkMaterial, vrmFins, { contact: true });
     addBox(partsGroup, 0.026, 0.19, 0.16, BOARD_X + 0.032, 0.33, BOARD_REAR_Z + 0.09, darkMetal);
     addBox(partsGroup, 0.006, 0.12, 0.012, BOARD_X + 0.07, 0.33, BOARD_REAR_Z + 0.09, trimMaterial).castShadow = false;
 
@@ -78,7 +78,7 @@ export function buildMotherboardModel(kit, build) {
     addRoundedBox(partsGroup, 0.03, 0.1, 0.15, 0.006, BOARD_X + 0.026, -0.13, 0.055, heatsinkMaterial, 'x');
     const chipFins = [];
     for (let index = 0; index < 7; index += 1) chipFins.push([BOARD_X + 0.043, -0.13, -0.005 + index * 0.022]);
-    addInstances(partsGroup, new THREE.BoxGeometry(0.006, 0.075, 0.01), darkMetal, chipFins);
+    addInstances(partsGroup, new THREE.BoxGeometry(0.006, 0.075, 0.01), darkMetal, chipFins, { contact: true });
     addBox(partsGroup, 0.008, 0.028, 0.1, BOARD_X + 0.044, -0.13, 0.055, trimMaterial).castShadow = false;
 
     // Printed plate on the chipset heatsink: the board's calling card. A printed
@@ -130,7 +130,7 @@ export function buildMotherboardModel(kit, build) {
       dimmBase.push([BOARD_X + 0.02, 0.245, z - 0.022]);
       dimmBase.push([BOARD_X + 0.02, 0.245, z + 0.022]);
     }
-    addInstances(partsGroup, new THREE.BoxGeometry(0.044, 0.022, 0.01), darkMetal, dimmBase);
+    addInstances(partsGroup, new THREE.BoxGeometry(0.044, 0.022, 0.01), darkMetal, dimmBase, { contact: true });
 
     // PCIe x16 slot with a reinforced metal head.
     addBox(partsGroup, 0.02, 0.022, 0.31, BOARD_X + 0.014, -0.115, -0.1, slotMaterial);

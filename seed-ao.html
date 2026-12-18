@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>seed</title></head>
+<body>
+<script type="module">
+import { PRESETS } from './js/data/presets.js';
+const preset = PRESETS.find((p) => p.id === 'workstation') || PRESETS[0];
+const build = { name: preset.name, items: {}, budget: null, sourceId: null };
+for (const [slot, ids] of Object.entries(preset.items || {})) build.items[slot] = ids.slice();
+localStorage.setItem('pcbs.current.v1', JSON.stringify(build));
+document.body.textContent = 'seeded ' + preset.name;
+</script>
+</body></html>

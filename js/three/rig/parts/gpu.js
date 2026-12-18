@@ -86,7 +86,7 @@ export function buildGpuModel(kit, build) {
         ]);
       }
     }
-    addInstances(partsGroup, new THREE.BoxGeometry(0.004, 0.011, 0.017), faceMaterial, vents);
+    addInstances(partsGroup, new THREE.BoxGeometry(0.004, 0.011, 0.017), faceMaterial, vents, { contact: true });
     addBox(partsGroup, 0.005, 0.008, length - 0.06, centerX - depth / 2 - 0.009, GPU_Y + 0.062, centerZ, trimMaterial).castShadow = false;
 
     // Glowing top strip and a chrome side rail.

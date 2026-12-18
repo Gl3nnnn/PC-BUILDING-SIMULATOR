@@ -108,7 +108,10 @@ export function createFanKit({ state, fanRotors, fineDetails, surfaces, brandSty
         }
       }
       screws.instanceMatrix.needsUpdate = true;
-      screws.castShadow = false;
+      // Screws sit flush on the fan frame, so they catch their own tiny shadow.
+      // The distance rule still hides them once they are under a pixel wide.
+      screws.castShadow = true;
+      screws.receiveShadow = true;
       group.add(screws);
       // Corner screws are the finest detail on a fan: at the far end of the
       // orbit they are smaller than a pixel, so the loop switches them off.
@@ -163,7 +166,10 @@ export function createFanKit({ state, fanRotors, fineDetails, surfaces, brandSty
       blades.setMatrixAt(index, scratchMatrix);
     }
     blades.instanceMatrix.needsUpdate = true;
-    blades.castShadow = false;
+    // A rotor that casts nothing reads as a printed disc. The blades are the one
+    // repeated piece on a fan that genuinely shades the housing behind it.
+    blades.castShadow = true;
+    blades.receiveShadow = true;
     rotor.add(blades);
 
     const hub = new THREE.Mesh(

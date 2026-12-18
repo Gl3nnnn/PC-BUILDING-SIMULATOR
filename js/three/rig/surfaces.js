@@ -524,7 +524,15 @@ function createBladeGeometry(radius) {
     return screw;
   }
 
-  function addInstances(parent, geometry, material, transforms) {
+  /**
+   * Repeats one geometry many times. Shadows stay off by default because a large
+   * flat set of instances (case perforation) gains nothing from them.
+   * `contact: true` is for the repeated detail that sits against a surface - fin
+   * stacks, vents, memory teeth, blades and screws. Without it those pieces cast
+   * nothing and read as printed on instead of fitted, which is what made the
+   * inside of the case look flat.
+   */
+  function addInstances(parent, geometry, material, transforms, options = {}) {
     if (!transforms.length) return null;
     const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
     const matrix = new THREE.Matrix4();
@@ -533,8 +541,8 @@ function createBladeGeometry(radius) {
       mesh.setMatrixAt(index, matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
+    mesh.castShadow = options.contact === true;
+    mesh.receiveShadow = options.contact === true;
     parent.add(mesh);
     return mesh;
   }

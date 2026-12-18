@@ -100,7 +100,7 @@ export function buildCoolingModel(kit, build) {
       // Fin stack, drawn as one instanced mesh: 22 thin plates.
       const fins = [];
       for (let index = 0; index < 22; index += 1) fins.push([towerX, baseY + 0.028 + index * 0.0132, CPU_Z]);
-      addInstances(partsGroup, new THREE.BoxGeometry(0.225, 0.0035, 0.195), finMaterial, fins);
+      addInstances(partsGroup, new THREE.BoxGeometry(0.225, 0.0035, 0.195), finMaterial, fins, { contact: true });
       // Top and bottom plates tie the fin stack together without hiding it.
       // Both take the fin tone: a brighter plate material turned the bottom
       // edge into a tan plank lying across the board.
@@ -223,7 +223,7 @@ export function buildCoolingModel(kit, build) {
     for (let index = 0; index < radFinCount; index += 1) {
       radFins.push([-0.02 - radW / 2 + 0.022 + index * ((radW - 0.044) / (radFinCount - 1)), radiatorY, radiatorZ]);
     }
-    addInstances(partsGroup, new THREE.BoxGeometry(0.004, 0.03, 0.24), mat('aio-radfin', () => new THREE.MeshStandardMaterial({ color: 0x2c3a4f, metalness: 0.9, roughness: 0.24 })), radFins);
+    addInstances(partsGroup, new THREE.BoxGeometry(0.004, 0.03, 0.24), mat('aio-radfin', () => new THREE.MeshStandardMaterial({ color: 0x2c3a4f, metalness: 0.9, roughness: 0.24 })), radFins, { contact: true });
     for (const side of [-1, 1]) {
       addBox(partsGroup, 0.012, 0.042, 0.24, -0.02 + side * radW / 2, radiatorY, radiatorZ, radiatorMaterial).castShadow = false;
     }
