@@ -95,10 +95,17 @@ export function slideToward(current, attached, rate = SLIDE_RATE) {
   return Math.min(1, next);
 }
 
-// A panel that is only just starting to move still needs drawing, and so does
-// any panel while the whole rig is exploded.
-export function panelVisible(slide, exploded = false) {
-  return slide > 0.02 || Boolean(exploded);
+// Every panel is drawn, at rest as well as in motion.
+//
+// This used to hide a panel whose slide was 0 - which is the attached, home
+// position - so the frame loop switched both glass sides and the roof off on
+// the very first frame. The glass tint, the sliding highlight and the roof
+// window all act on those groups, so every one of them was acting on something
+// that was not being drawn.
+export function panelVisible(slide = 0, exploded = false) {
+  void slide;
+  void exploded;
+  return true;
 }
 
 /**

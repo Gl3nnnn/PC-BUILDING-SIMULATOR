@@ -143,11 +143,15 @@ test('a panel with no slide value starts where it belongs', () => {
   assert.equal(slideToward(NaN, true), 0);
 });
 
-test('a panel only just starting to move is still drawn', () => {
-  assert.equal(panelVisible(0), false);
-  assert.equal(panelVisible(0.01), false);
+test('every panel is drawn, attached or set down', () => {
+  // The old rule hid a panel whose slide was 0, which is the attached position:
+  // the frame loop therefore switched both glass sides and the roof off on the
+  // first frame, and the tint button and the sliding highlight acted on groups
+  // nobody could see.
+  assert.equal(panelVisible(0), true, 'an attached panel is drawn');
+  assert.equal(panelVisible(0.01), true);
   assert.equal(panelVisible(0.05), true);
-  assert.equal(panelVisible(1), true);
+  assert.equal(panelVisible(1), true, 'a set-down panel is drawn beside the rig');
   assert.equal(panelVisible(0, true), true, 'an exploded rig keeps its panels visible');
 });
 
