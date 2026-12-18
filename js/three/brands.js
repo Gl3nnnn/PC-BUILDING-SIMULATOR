@@ -126,6 +126,75 @@ const PROFILES = {
     accent: 0x0ea5e9, body: 0x1c2027, panel: 0x0e1116, frameColor: 0x242931, bladeColor: 0x2c323b,
     style: 'minimal', pattern: 'grid', mark: 'ID-COOLING', weight: 700, tracking: 0.08, metalness: 0.45, roughness: 0.4,
   },
+
+  /* --- makers that used to borrow the generic PCBS look ------------------- */
+  /* Each finish below is the real one the maker ships: a brushed aluminium
+   * SilverStone case should not read as the same matte plastic as a Jonsbo.
+   * metalness/roughness are what make that difference visible. */
+  SilverStone: {
+    accent: 0xcbd5e1, body: 0x33373d, panel: 0x1b1e23, frameColor: 0x2a2e34, bladeColor: 0x343a42,
+    style: 'minimal', pattern: 'none', mark: 'SILVERSTONE', weight: 600, tracking: 0.16, metalness: 0.94, roughness: 0.2,
+  },
+  Antec: {
+    accent: 0x1e88e5, body: 0x1d2127, panel: 0x101317, frameColor: 0x252a31, bladeColor: 0x2d333b,
+    style: 'minimal', pattern: 'grid', mark: 'ANTEC', weight: 800, tracking: 0.12, metalness: 0.72, roughness: 0.34,
+  },
+  Montech: {
+    accent: 0x38bdf8, body: 0x20242b, panel: 0x11141a, frameColor: 0x282d35, bladeColor: 0x30363f,
+    style: 'angular', pattern: 'diag', mark: 'MONTECH', weight: 800, tracking: 0.1, metalness: 0.5, roughness: 0.4,
+  },
+  DarkFlash: {
+    accent: 0x22c55e, body: 0x1a1d21, panel: 0x0d1013, frameColor: 0x22262b, bladeColor: 0x2a2f35,
+    style: 'angular', pattern: 'diag', mark: 'DARKFLASH', weight: 800, tracking: 0.08, metalness: 0.3, roughness: 0.56,
+  },
+  Thermaltake: {
+    accent: 0xe11d48, body: 0x1c1d22, panel: 0x0e0f13, frameColor: 0x24262c, bladeColor: 0x2c2f36,
+    style: 'angular', pattern: 'hex', mark: 'THERMALTAKE', weight: 800, tracking: 0.08, metalness: 0.56, roughness: 0.3,
+  },
+  Zotac: {
+    accent: 0xfbbf24, body: 0x24262b, panel: 0x141619, frameColor: 0x2c2f35, bladeColor: 0x34383f,
+    style: 'angular', pattern: 'diag', mark: 'ZOTAC', weight: 800, tracking: 0.14, metalness: 0.35, roughness: 0.5,
+  },
+  Sapphire: {
+    accent: 0x2563eb, body: 0x1a1f2c, panel: 0x0d1119, frameColor: 0x232a38, bladeColor: 0x2b3342,
+    style: 'angular', pattern: 'none', mark: 'SAPPHIRE', weight: 800, tracking: 0.12, metalness: 0.62, roughness: 0.3,
+  },
+  PowerColor: {
+    accent: 0xef4444, body: 0x201a1c, panel: 0x110e10, frameColor: 0x282124, bladeColor: 0x30282b,
+    style: 'angular', pattern: 'grid', mark: 'POWERCOLOR', weight: 800, tracking: 0.08, metalness: 0.4, roughness: 0.46,
+  },
+  'Super Flower': {
+    accent: 0x0284c7, body: 0x1b2028, panel: 0x0e1116, frameColor: 0x232932, bladeColor: 0x2b323c,
+    style: 'minimal', pattern: 'grid', mark: 'SUPER FLOWER', weight: 700, tracking: 0.1, metalness: 0.66, roughness: 0.34,
+  },
+  ADATA: {
+    accent: 0xe4002b, body: 0x191c21, panel: 0x0c0e12, frameColor: 0x21252b, bladeColor: 0x292e35,
+    style: 'minimal', pattern: 'diag', mark: 'ADATA', weight: 800, tracking: 0.14, metalness: 0.58, roughness: 0.3,
+  },
+  Lexar: {
+    accent: 0x1d4ed8, body: 0x181b21, panel: 0x0b0d11, frameColor: 0x20242a, bladeColor: 0x282d34,
+    style: 'minimal', pattern: 'none', mark: 'LEXAR', weight: 700, tracking: 0.16, metalness: 0.42, roughness: 0.4,
+  },
+  Klevv: {
+    accent: 0xe11d48, body: 0x1c1a1f, panel: 0x0d0c10, frameColor: 0x24222a, bladeColor: 0x2c2a33,
+    style: 'angular', pattern: 'diag', mark: 'KLEVV', weight: 900, tracking: 0.14, metalness: 0.8, roughness: 0.26,
+  },
+  Patriot: {
+    accent: 0xdc2626, body: 0x1d1b1e, panel: 0x0e0d10, frameColor: 0x252328, bladeColor: 0x2d2b31,
+    style: 'angular', pattern: 'grid', mark: 'PATRIOT', weight: 800, tracking: 0.1, metalness: 0.7, roughness: 0.3,
+  },
+  Fanxiang: {
+    accent: 0x2563eb, body: 0x1a1d23, panel: 0x0c0f13, frameColor: 0x22262d, bladeColor: 0x2a2f37,
+    style: 'minimal', pattern: 'none', mark: 'FANXIANG', weight: 700, tracking: 0.1, metalness: 0.36, roughness: 0.44,
+  },
+  Toshiba: {
+    accent: 0xe60012, body: 0x1b1c20, panel: 0x0d0e11, frameColor: 0x232429, bladeColor: 0x2b2d33,
+    style: 'minimal', pattern: 'none', mark: 'TOSHIBA', weight: 700, tracking: 0.12, metalness: 0.35, roughness: 0.46,
+  },
+  StarTech: {
+    accent: 0xe11d48, body: 0x1e2127, panel: 0x0f1216, frameColor: 0x262a31, bladeColor: 0x2e333b,
+    style: 'minimal', pattern: 'dots', mark: 'STARTECH', weight: 800, tracking: 0.08, metalness: 0.5, roughness: 0.42,
+  },
 };
 
 const FALLBACK = {

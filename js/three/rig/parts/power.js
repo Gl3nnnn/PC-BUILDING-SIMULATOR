@@ -20,8 +20,8 @@ export function buildPowerModel(kit, build) {
     const design = brandStyle(psu?.brand);
     const shroudMaterial = mat(`psu-shroud:${design.key}`, () => new THREE.MeshStandardMaterial({
       color: design.body,
-      metalness: 0.7,
-      roughness: 0.32,
+      metalness: design.metalness,
+      roughness: design.roughness,
     }));
 
     // PSU shroud: a tall solid base, the way a real case hides the power
@@ -33,10 +33,10 @@ export function buildPowerModel(kit, build) {
     const SHROUD_H = CASE_H / 2 + SHROUD_TOP - 0.02;
     const shroudTop = SHROUD_TOP;
     addRoundedBox(partsGroup, SHROUD_W, SHROUD_H, CASE_D - 0.12, 0.008, 0, shroudTop - SHROUD_H / 2, 0.01, shroudMaterial, 'y');
-    addBox(partsGroup, SHROUD_W - 0.05, 0.012, CASE_D - 0.18, 0, shroudTop + 0.006, 0.01, mat('psu-brush', () => new THREE.MeshStandardMaterial({
-      color: 0x3d4a60,
-      metalness: 0.9,
-      roughness: 0.2,
+    addBox(partsGroup, SHROUD_W - 0.05, 0.012, CASE_D - 0.18, 0, shroudTop + 0.006, 0.01, mat(`psu-brush:${design.key}`, () => new THREE.MeshStandardMaterial({
+      color: design.frameColor,
+      metalness: Math.min(1, design.metalness + 0.15),
+      roughness: Math.max(0.12, design.roughness - 0.08),
     }))).castShadow = false;
     const shroudSide = SHROUD_W / 2 + 0.002;
     addBox(partsGroup, 0.004, SHROUD_H - 0.14, CASE_D - 0.28, shroudSide, shroudTop - (SHROUD_H - 0.14) / 2 - 0.02, 0.01, mat('psu-plate', () => new THREE.MeshStandardMaterial({ color: 0x090d15, metalness: 0.55, roughness: 0.38 }))).castShadow = false;

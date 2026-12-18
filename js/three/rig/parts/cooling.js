@@ -77,10 +77,12 @@ export function buildCoolingModel(kit, build) {
       // brown, be quiet!'s blackout, Thermalright's silver stack.
       const finish = coolerFinish(cooler);
       const coolerDesign = brandStyle(cooler.brand);
-      const finMaterial = mat(`cooler-fin:${finish.fins}`, () => new THREE.MeshStandardMaterial({
+      const finMaterial = mat(`cooler-fin:${coolerDesign.key}:${finish.fins}`, () => new THREE.MeshStandardMaterial({
         color: finish.fins,
-        metalness: finish.dark ? 0.62 : 0.92,
-        roughness: finish.dark ? 0.44 : 0.22,
+        // Aluminium fins are always metal, but a blacked-out tower is coated,
+        // so it keeps the maker's own lower metalness instead of full chrome.
+        metalness: finish.dark ? Math.min(0.72, coolerDesign.metalness) : Math.max(0.88, coolerDesign.metalness),
+        roughness: finish.dark ? Math.max(0.4, coolerDesign.roughness) : Math.min(0.26, coolerDesign.roughness),
       }));
       const copperMaterial = mat(`cooler-copper:${finish.copper}`, () => new THREE.MeshStandardMaterial({
         // Tinted well down: at full copper the cold plate caught the studio
@@ -169,8 +171,8 @@ export function buildCoolingModel(kit, build) {
     const aioDesign = brandStyle(cooler.brand);
     const pumpMaterial = mat(`aio-pump:${aioDesign.key}`, () => new THREE.MeshStandardMaterial({
       color: aioDesign.dark ? 0x0c0f14 : aioDesign.body,
-      metalness: 0.72,
-      roughness: 0.26,
+      metalness: aioDesign.metalness,
+      roughness: aioDesign.roughness,
     }));
     const pump = addRoundedBox(partsGroup, 0.05, 0.135, 0.135, 0.014, cpuX + 0.022, CPU_Y, CPU_Z, pumpMaterial, 'x');
     pump.castShadow = true;

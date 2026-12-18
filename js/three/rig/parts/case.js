@@ -36,13 +36,15 @@ export function buildCaseModel(kit, pcCase) {
 
     const frameMaterial = mat(`case-frame:${design.key}`, () => new THREE.MeshStandardMaterial({
       color: design.body,
-      metalness: 0.82,
-      roughness: 0.28,
+      metalness: design.metalness,
+      roughness: design.roughness,
     }));
+    // The panel takes the same finish, a touch flatter: a painted steel side
+    // panel should not be more mirror-like than the frame it hangs on.
     const panelMaterial = mat(`case-panel:${design.key}`, () => new THREE.MeshStandardMaterial({
       color: design.panel,
-      metalness: 0.55,
-      roughness: 0.44,
+      metalness: design.metalness * 0.7,
+      roughness: Math.min(0.72, design.roughness + 0.16),
     }));
     const interiorMaterial = mat('case-interior', () => new THREE.MeshStandardMaterial({
       color: 0x121a26,
