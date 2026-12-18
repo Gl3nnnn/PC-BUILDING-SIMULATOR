@@ -24,6 +24,7 @@ import {
   buildPowerModel,
   buildFansModel,
 } from './rig/parts/index.js';
+import { panelRestOffset, panelLean, slideToward, panelVisible } from './rig/panels.js';
 
 // Width is deliberately tight against the build: the hardware cluster spans
 // about 0.29 across, so anything wider left a wall of empty glass on one side
@@ -35,6 +36,9 @@ const CASE_W = 0.6;
 const CASE_H = 1.34;
 const CASE_D = 0.88;
 const PLATFORM_Y = -0.86;
+// World height of the worktop surface: the bench box is centred half its
+// thickness below the platform, so a panel set down rests just above this.
+const BENCH_TOP_Y = PLATFORM_Y - 0.045 + 0.03;
 const BOARD_X = -CASE_W / 2 + 0.08;
 const BOARD_Y = 0.09;
 const BOARD_H = 0.56;
@@ -947,22 +951,28 @@ export function createPCScene(container, options = {}) {
     // against the bench beside it, so it reads as a panel set aside rather than
     // a hole in the side. Both directions use the same eased amount, so it goes
     // home again the same way.
+    // Panel travel comes from rig/panels.js, which works the resting height out
+    // from the bench instead of dropping a panel blindly: see that file for the
+    // bug this replaced. The bench converts into the case's own space, because a
+    // small case is a scaled copy of a full tower.
+    const benchLocalY = (BENCH_TOP_Y - rootGroup.position.y) / rootGroup.scale.y;
     for (const [key, node] of Object.entries(panelNodes)) {
       if (!node) continue;
       const attached = state.panels[key] !== false;
-      const target = attached ? 0 : 1;
-      const current = node.userData.slide || 0;
-      const amount = current + (target - current) * 0.1;
+      const amount = slideToward(node.userData.slide, attached);
       node.userData.slide = amount;
-      const away = key === 'left' ? -1 : key === 'right' ? 1 : 0;
+      const rest = panelRestOffset(key, {
+        caseW: CASE_W,
+        caseH: CASE_H,
+        panelBottomY: -CASE_H / 2,
+        benchTopY: benchLocalY,
+      });
       // Added on top of the explode position rather than overwriting it: the
       // explode pass above has already set the absolute position this frame.
-      node.position.x += away * (CASE_W * 0.62) * amount;
-      node.position.y += (key === 'top' ? CASE_H * 0.7 : -CASE_H * 0.5) * amount;
-      // A small lean, not a quarter turn: rotating the group pivots it around
-      // the case centre, which would swing the panel off the worktop.
-      node.rotation.z = away * 0.16 * amount;
-      node.visible = amount > 0.02 || state.exploded;
+      node.position.x += rest.x * amount;
+      node.position.y += rest.y * amount;
+      node.rotation.z = panelLean(key) * amount;
+      node.visible = panelVisible(amount, state.exploded);
     }
     // Sockets breathe while a cable is waiting: without the pulse the small
     // discs vanish against the card and the board.
