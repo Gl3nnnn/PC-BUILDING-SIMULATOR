@@ -10,6 +10,7 @@ import { buildCable, sleeveMaterial } from './rig/cable.js';
 import { EXPLODE_KEYS, categoryTravel, explodeTargets, groupForCategory, isExploded } from './rig/explode.js';
 import { photoSize, resolvePhotoPreset } from './rig/photo.js';
 import { showsFineDetail } from './rig/distance.js';
+import { focusAngles } from './rig/focus.js';
 import { stripePosition, stripeOpacity } from './rig/glass.js';
 import { cableLimit, cableRoute, CABLE_ENDS, clampCablePoint as clampPoint, portAnchors } from './rig/routing.js';
 import { bayLayout, haloPulse, markerVisual } from './rig/bays.js';
@@ -145,6 +146,8 @@ export function createPCScene(container, options = {}) {
   const rootGroup = new THREE.Group();
   const caseGroup = new THREE.Group();
   const partsGroup = new THREE.Group();
+  // Reused by focusOn so picking a part never allocates on a hot path.
+  const focusSpot = new THREE.Vector3();
   const measureGroup = new THREE.Group();
   measureGroup.visible = false;
   // Bay markers: glowing rings that show where the next step goes. Only the
@@ -1207,11 +1210,15 @@ export function createPCScene(container, options = {}) {
       if (!entry) return false;
       state.autoRotate = false;
       if (typeof options.onAutoRotate === 'function') options.onAutoRotate(false);
-      // Aim so the part faces the glass: the glass sits toward +x, so a part in
-      // the middle of the case is best seen from theta near 1.42 radians.
-      view.targetTheta = 1.42;
-      view.targetPhi = 1.24;
-      view.targetRadius = Math.max(1.9, Math.min(2.6, view.targetRadius * 0.72));
+      // Swing round to the side the part is mounted on and tilt to its height.
+      // One fixed angle framed a rear-mounted drive from the front, where the
+      // board and the cards hide it.
+      entry.getWorldPosition(focusSpot);
+      const aim = focusAngles({ position: focusSpot, theta: view.targetTheta, radius: view.targetRadius });
+      if (!aim) return false;
+      view.targetTheta = aim.theta;
+      view.targetPhi = aim.phi;
+      view.targetRadius = aim.radius;
       view.userZoom = true;
       startLoop();
       return true;
