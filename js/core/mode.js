@@ -60,7 +60,9 @@ let active = load();
 function load() {
   const id = readKey(KEY, MODE_VERSION, null);
   if (MODES_BY_ID[id]) return id;
-  return 'career';
+  // A brand-new player is in the open workshop, not in career mode. Defaulting
+  // to career used to light up the Career chip on a first visit to Home.
+  return 'free';
 }
 
 function emit() {
@@ -98,5 +100,8 @@ export function onMode(handler) {
 export function modeForRoute(route) {
   if (route === 'learn') return 'learn';
   if (['career', 'repair'].includes(route)) return 'career';
+  // The open workshop and the saved-builds list are free build, so picking
+  // Career and then opening the Builder no longer leaves Career lit up.
+  if (['builder', 'workshop', 'saved', 'builds', 'visualizer'].includes(route)) return 'free';
   return null;
 }
