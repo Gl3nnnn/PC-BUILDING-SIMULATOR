@@ -10,6 +10,7 @@ import { compare } from '../ui/compare.js';
 import { statusBadge, buildRowsHTML, budgetHTML, buildStatsHTML, buildIntelligenceHTML, totalsHTML } from '../ui/summary.js';
 import { emptyState, progressBar } from '../ui/common.js';
 import { nextTabIndex } from '../ui/keyboard.js';
+import { scrollBehaviorNow } from '../ui/motion.js';
 
 const CATEGORY_HINTS = {
   cpu: 'Match the socket to your motherboard. Faster single-core helps gaming; more cores help streaming and rendering.',
@@ -343,7 +344,7 @@ export function render(root, context = {}) {
     renderFilterLine();
     syncUrl();
     if (options.scroll) {
-      page.querySelector('.catalog-tools')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      page.querySelector('.catalog-tools')?.scrollIntoView({ behavior: scrollBehaviorNow(), block: 'start' });
     }
   }
 
@@ -371,7 +372,7 @@ export function render(root, context = {}) {
     } else if (action === 'clear-filters') {
       resetFilters();
     } else if (action === 'scroll-summary') {
-      summary.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      summary.scrollIntoView({ behavior: scrollBehaviorNow(), block: 'start' });
     }
   });
 

@@ -1,5 +1,6 @@
 import { escapeHtml } from '../core/format.js';
 import { icon } from './icons.js';
+import { scrollBehaviorNow } from './motion.js';
 
 export function emptyState({ iconName = 'database', title = 'Nothing here yet', text = '', action = '' }) {
   return `
@@ -49,5 +50,5 @@ export function selectOptions(items, selected, valueKey = 'id', labelKey = 'labe
 
 export function scrollToId(id) {
   const el = document.getElementById(id);
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (el) el.scrollIntoView({ behavior: scrollBehaviorNow(), block: 'start' });
 }
