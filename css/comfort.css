@@ -388,3 +388,22 @@ summary {
   align-items: center;
   gap: 6px;
 }
+
+/* --- database filter selects need a full line on a phone --- */
+/* Three selects shared one 360px row, so each got 97px and cut its own
+   label: "Recomm...", "All brand...", "All availa...". Below 560px each
+   one takes the whole width instead of sharing it. */
+@media (max-width: 560px) {
+  .tool-selects {
+    gap: 10px;
+  }
+
+  .tool-selects .mini-select {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+
+  .tool-selects .mini-select select {
+    width: 100%;
+  }
+}
