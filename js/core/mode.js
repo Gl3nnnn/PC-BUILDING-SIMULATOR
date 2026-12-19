@@ -96,12 +96,29 @@ export function onMode(handler) {
   return () => listeners.delete(handler);
 }
 
+/**
+ * Old or alternate addresses that render a page already reachable another way.
+ * They all render the same content as their target, so the shell should treat
+ * them as that page: one menu link lit, one title — never a page with no
+ * current link.
+ */
+export const ROUTE_ALIASES = {
+  saved: 'builds',
+  data: 'settings',
+};
+
+/** The page a route really shows, following any alias to its target. */
+export function canonicalRoute(route) {
+  return ROUTE_ALIASES[route] || route;
+}
+
 /** The mode a route belongs to, used to keep the header pill honest. */
 export function modeForRoute(route) {
-  if (route === 'learn') return 'learn';
-  if (['career', 'repair'].includes(route)) return 'career';
+  const page = canonicalRoute(route);
+  if (page === 'learn') return 'learn';
+  if (['career', 'repair'].includes(page)) return 'career';
   // The open workshop and the saved-builds list are free build, so picking
   // Career and then opening the Builder no longer leaves Career lit up.
-  if (['builder', 'workshop', 'saved', 'builds', 'visualizer'].includes(route)) return 'free';
+  if (['builder', 'workshop', 'builds', 'visualizer'].includes(page)) return 'free';
   return null;
 }

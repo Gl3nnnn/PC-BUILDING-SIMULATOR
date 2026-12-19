@@ -40,15 +40,23 @@ test('a missing page renders its own screen, not another page', () => {
 });
 
 test('a missing page never claims a nav link is current', () => {
+  // The shell now resolves the route through the alias table first, so the
+  // rule to hold is that an unknown page leaves the resolved name empty.
   assert.match(
     app,
+    /const pageName = known \? canonicalRoute\(routeName\) : '';/,
+    'an unknown page must resolve to no page name at all'
+  );
+  assert.match(app, /updateNav\(pageName\);/, 'the menu must receive the resolved name');
+  assert.doesNotMatch(
+    app,
     /updateNav\(known \? routeName : ''\)/,
-    'updateNav must receive an empty name for a missing page so no link is marked current'
+    'the menu must not bypass the alias table'
   );
 });
 
 test('a missing page sets its own title instead of a page title', () => {
-  assert.match(app, /if \(known\) setDocumentTitle\(routeName\);/, 'the title must be conditional on a known page');
+  assert.match(app, /if \(known\) setDocumentTitle\(pageName\);/, 'the title must be conditional on a known page');
   assert.match(app, /Page not found/, 'the missing page needs a title');
 });
 

@@ -31,7 +31,7 @@ import { render as renderBoot } from './pages/boot.js';
 import { render as renderBenchmark } from './pages/benchmark.js';
 import { render as renderRepair } from './pages/repair.js';
 import { render as renderLearn } from './pages/learn.js';
-import { getActiveModeId, setActiveMode } from './core/mode.js';
+import { getActiveModeId, setActiveMode, canonicalRoute } from './core/mode.js';
 import { hydrateModeSwitch } from './ui/modebar.js';
 import { initialiseLanguage, onSettings } from './core/settings.js';
 import { applyShell, applyPageCopy, pageTitle, tp } from './core/i18n.js';
@@ -206,13 +206,17 @@ function renderRoute() {
   updateHeader();
   // No menu link is highlighted for a missing page: claiming Home is current
   // would tell the player they are somewhere they are not.
-  updateNav(known ? routeName : '');
-  hydrateModeSwitch(HEADER, known ? routeName : 'home');
+  // An alias route (an old link such as #/data or #/builds) shows the same page
+  // as its target, so the shell highlights that target instead of leaving the
+  // whole menu unlit.
+  const pageName = known ? canonicalRoute(routeName) : '';
+  updateNav(pageName);
+  hydrateModeSwitch(HEADER, pageName || 'home');
   applyShell(document);
   // Shell first, then the page's own copy: the page walk skips anything the
   // shell already translated, so order here is what prevents double work.
   applyPageCopy(document);
-  if (known) setDocumentTitle(routeName);
+  if (known) setDocumentTitle(pageName);
   else document.title = 'Page not found \u2014 PC Build Studio';
   window.scrollTo(0, 0);
 }
