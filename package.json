@@ -21,6 +21,7 @@
     "check:flows": "node tests/flows.mjs",
     "check:drag": "node tests/drag.mjs",
     "check:search": "node tests/search-flow.mjs",
+    "check:dialogs": "node tests/dialogs.mjs",
     "check:narrow": "node tests/narrow.mjs"
   }
 }

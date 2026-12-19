@@ -114,7 +114,13 @@ document.addEventListener('keydown', (event) => {
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    // Focus can sit outside the dialog (the browser restores it after an
+    // alt-tab, or a click lands on a hidden control). Tab must pull it back
+    // in, otherwise the dialog is skipped and the page behind takes the key.
+    if (!activeOverlay.contains(document.activeElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    } else if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
