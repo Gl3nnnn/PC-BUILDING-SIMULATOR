@@ -418,3 +418,25 @@ summary {
   content-visibility: auto;
   contain-intrinsic-size: auto 392px;
 }
+
+/* --- three control families were still under the tap floor --- */
+/* Measured at 768 wide: home feature links 21px tall, the lesson step
+   dots 24x24, and the workshop Install buttons 28px. Each is a real
+   target a thumb has to find, so each gets a size it can be hit at. */
+.feature-card .text-link {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.learn-dot {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+.ws-part__go {
+  min-height: 36px;
+  min-width: 56px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
