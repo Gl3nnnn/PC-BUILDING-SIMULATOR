@@ -407,3 +407,14 @@ summary {
     width: 100%;
   }
 }
+/* --- the parts grid must not lay out every card at once --- */
+/* The hardware database draws all 258 cards at once: 24.5k DOM nodes and 1,056
+   inline drawings before anything is scrolled. content-visibility skips the
+   layout and paint of cards that are off screen while keeping them in the DOM,
+   so search, filters and keyboard order are untouched. The intrinsic size is
+   the real measured card height, and `auto` lets the browser remember each
+   card's own size once it has been seen, so no width needs its own rule. */
+.product-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 392px;
+}
