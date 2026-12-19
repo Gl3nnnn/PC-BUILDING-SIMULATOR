@@ -22,7 +22,8 @@
     "check:drag": "node tests/drag.mjs",
     "check:search": "node tests/search-flow.mjs",
     "check:dialogs": "node tests/dialogs.mjs",
-    "check:narrow": "node tests/narrow.mjs"
+    "check:narrow": "node tests/narrow.mjs",
+    "check:browser": "node tests/browser-all.mjs"
   }
 }
 

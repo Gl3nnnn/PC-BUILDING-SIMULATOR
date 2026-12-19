@@ -4,6 +4,36 @@ import { readFile } from 'node:fs/promises';
 
 const read = (file) => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
 
+test('every browser check is reachable from one command', async () => {
+  const pkg = JSON.parse(await read('package.json'));
+  const runner = await read('tests/browser-all.mjs');
+
+  assert.ok(pkg.scripts['check:browser'], 'there must be a check:browser command');
+  assert.match(pkg.scripts['check:browser'], /tests\/browser-all\.mjs/);
+
+  // It must discover the checks, not carry a hand-typed list that goes stale.
+  assert.match(runner, /package\.json/, 'it must read the scripts from package.json');
+  assert.doesNotMatch(
+    runner,
+    /tests\/(screens|flows|drag|narrow|dialogs|search-flow)\.mjs/,
+    'a hardcoded list would silently skip the next check added',
+  );
+
+  // Each browser check must be a real command, so the discovery has something to find.
+  const browserChecks = Object.entries(pkg.scripts).filter(
+    ([name, command]) => name.startsWith('check:') && command.includes('node tests/'),
+  );
+  assert.ok(browserChecks.length >= 6, `expected at least 6 browser checks, found ${browserChecks.length}`);
+});
+
+test('the combined browser check tells a broken page apart from a browser that will not start', async () => {
+  const runner = await read('tests/browser-all.mjs');
+
+  assert.match(runner, /process\.exit\(1\)/, 'a failing page must fail the run');
+  assert.match(runner, /process\.exit\(2\)/, 'a browser that will not start must be told apart');
+  assert.match(runner, /status === 2/, 'it must act on that distinction');
+});
+
 test('the browser checks are their own commands, not part of the offline check', async () => {
   const pkg = JSON.parse(await read('package.json'));
 
