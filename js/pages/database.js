@@ -2,7 +2,7 @@ import { CATEGORIES, HARDWARE, itemsByCategory, BRANDS } from '../data/hardware.
 import { store, on } from '../core/store.js';
 import { getIds } from '../core/build.js';
 import { priceSnapshotSummary } from '../core/prices.js';
-import { escapeHtml } from '../core/format.js';
+import { escapeHtml, debounce } from '../core/format.js';
 import { icon } from '../ui/icons.js';
 import { productCard, syncCompareButtons, syncProductButtons } from '../ui/product.js';
 import { compare } from '../ui/compare.js';
@@ -110,6 +110,14 @@ export function render(root, context = {}) {
     return items;
   }
 
+  // Every keystroke used to rebuild all 258 cards, each with its own art
+  // canvas: the first one blocked the page for over 100ms. The input stays
+  // instant, and the grid catches up once the typing pauses.
+  const applySearch = debounce(() => {
+    renderGrid();
+    syncUrl();
+  }, 160);
+
   function renderCategories() {
     const allCount = HARDWARE.length;
     const chips = [
@@ -172,6 +180,8 @@ export function render(root, context = {}) {
   page.addEventListener('click', (event) => {
     const chip = event.target.closest('[data-db-category]');
     if (chip) {
+      // A queued search would otherwise land after this and undo the filter.
+      applySearch.cancel();
       state.category = chip.dataset.dbCategory;
       if (state.brand !== 'all' && !filteredItems().length) {
         state.brand = 'all';
@@ -189,20 +199,22 @@ export function render(root, context = {}) {
 
   searchInput.addEventListener('input', () => {
     state.search = searchInput.value;
-    renderGrid();
-    syncUrl();
+    applySearch();
   });
   sortSelect.addEventListener('change', () => {
+    applySearch.cancel();
     state.sort = sortSelect.value;
     renderGrid();
     syncUrl();
   });
   brandSelect.addEventListener('change', () => {
+    applySearch.cancel();
     state.brand = brandSelect.value;
     renderGrid();
     syncUrl();
   });
   stockSelect.addEventListener('change', () => {
+    applySearch.cancel();
     state.stock = stockSelect.value;
     renderGrid();
     syncUrl();
@@ -223,6 +235,8 @@ export function render(root, context = {}) {
   document.addEventListener('compare:changed', onCompare);
 
   return () => {
+    // Leaving the page must not drop a search the player just typed.
+    applySearch.flush();
     unsubBuild();
     document.removeEventListener('compare:changed', onCompare);
   };

@@ -44,10 +44,37 @@ export function clamp(value, min, max) {
 
 export function debounce(fn, wait = 180) {
   let timer = null;
-  return (...args) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), wait);
+  let pending = null;
+
+  const run = () => {
+    const args = pending;
+    pending = null;
+    timer = null;
+    if (args) fn(...args);
   };
+
+  const wrapped = (...args) => {
+    pending = args;
+    clearTimeout(timer);
+    timer = setTimeout(run, wait);
+  };
+
+  // Drop a queued call without running it, so a later change wins cleanly.
+  wrapped.cancel = () => {
+    clearTimeout(timer);
+    timer = null;
+    pending = null;
+  };
+
+  // Run a queued call now, so nothing is lost when the user leaves the page.
+  wrapped.flush = () => {
+    if (!timer) return false;
+    clearTimeout(timer);
+    run();
+    return true;
+  };
+
+  return wrapped;
 }
 
 export function base64UrlEncode(text) {
